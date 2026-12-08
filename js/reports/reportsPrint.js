@@ -141,6 +141,7 @@ function buildHawalkHtml(requests) {
    ========================================================= */
 
 function buildShiftSnapshot() {
+
   let totalCash = 0;
   let totalInsta = 0;
   let totalVisa = 0;
@@ -153,67 +154,92 @@ function buildShiftSnapshot() {
   let snapshotSales = [];
   let snapshotExpenses = [];
 
+  /* =========================================================
+     1. CURRENT SHIFT SALES
+     ========================================================= */
+
   if (
     typeof getReportSalesForCurrentShift === 'function'
   ) {
-    snapshotSales = getReportSalesForCurrentShift();
+
+    snapshotSales =
+      getReportSalesForCurrentShift();
+
   }
 
   if (!Array.isArray(snapshotSales)) {
+
     snapshotSales = [];
+
   }
 
   if (snapshotSales.length === 0) {
+
     snapshotSales =
       Array.isArray(completedSales)
         ? completedSales
         : [];
+
   }
+
+  /* =========================================================
+     2. CURRENT SHIFT EXPENSES
+     Never fall back to expensesList.
+     ========================================================= */
 
   if (
-    typeof getReportExpensesForCurrentShift === 'function'
+    typeof getReportExpensesForCurrentShift !== 'function'
   ) {
-    snapshotExpenses = getReportExpensesForCurrentShift();
+
+    throw new Error(
+      'Current-shift expense filtering is unavailable.'
+    );
+
   }
+
+  snapshotExpenses =
+    getReportExpensesForCurrentShift();
 
   if (!Array.isArray(snapshotExpenses)) {
-    snapshotExpenses = [];
+
+    throw new Error(
+      'Could not retrieve current-shift expenses.'
+    );
+
   }
 
-  if (snapshotExpenses.length === 0) {
-    snapshotExpenses =
-      Array.isArray(expensesList)
-        ? expensesList
-        : [];
-  }
+  /* =========================================================
+     3. CALCULATE SALES
+     ========================================================= */
 
-  /*
-  
-  * Include completed sales in financial totals.
-  * Count cancelled orders separately.
-    */
   snapshotSales.forEach(function (ord) {
-    const status = String(ord.status || '').toLowerCase();
 
+    const status =
+      String(ord.status || '').toLowerCase();
 
     if (
-
-
-
       status === 'cancelled' ||
       status === 'canceled'
     ) {
+
       cancelledOrders++;
+
       return;
+
     }
 
     if (status !== 'done') {
+
       return;
+
     }
 
     totalCash += Number(ord.cashPaid || 0);
+
     totalInsta += Number(ord.instaPaid || 0);
+
     totalVisa += Number(ord.visaPaid || 0);
+
     totalDisc += Number(ord.discount || 0);
 
     totalSales +=
@@ -222,62 +248,89 @@ function buildShiftSnapshot() {
 
     deliveryToday += Math.max(
       0,
-      Number(ord.deliveryFee ?? ord.delivery_fee ?? 0)
+      Number(
+        ord.deliveryFee ??
+        ord.delivery_fee ??
+        0
+      )
     );
-
 
   });
 
+  /* =========================================================
+     4. CALCULATE CURRENT SHIFT EXPENSES ONLY
+     ========================================================= */
+
   snapshotExpenses.forEach(function (exp) {
+
     totalExpenses += Number(exp.cost || 0);
+
   });
 
   ensureMonthlyFinance();
 
-  /*
-  
-  * Resolve accumulated delivery from existing finance state.
-  * The correct property name must match your app's implementation.
-    */
+  /* =========================================================
+     5. OVERALL DELIVERY
+     ========================================================= */
+
   let overallDelivery = 0;
 
-  if (typeof monthlyFinance !== 'undefined' && monthlyFinance) {
+  if (
+    typeof monthlyFinance !== 'undefined' &&
+    monthlyFinance
+  ) {
+
     overallDelivery = Number(
       monthlyFinance.overallDelivery ??
       monthlyFinance.deliveryTotal ??
       monthlyFinance.totalDelivery ??
       0
     );
+
   }
 
-  /*
-  
-  * ADMIN REPORT SNAPSHOT
-    */
+  /* =========================================================
+     6. ADMIN REPORT SNAPSHOT
+     ========================================================= */
+
   let adminCash = 0;
   let adminInstaPay = 0;
   let adminDailyNetSales = 0;
   let adminBank = 0;
   let adminProfit = 0;
 
-  if (typeof ensureAdminReportFinance === 'function') {
+  if (
+    typeof ensureAdminReportFinance === 'function'
+  ) {
+
     ensureAdminReportFinance();
 
+    adminCash =
+      Number(adminReportFinance.cash || 0);
 
-    adminCash = Number(adminReportFinance.cash || 0);
-    adminInstaPay = Number(adminReportFinance.instaPay || 0);
-    adminDailyNetSales = Number(adminReportFinance.dailyNetSales || 0);
-    adminBank = Number(adminReportFinance.bank || 0);
-    adminProfit = Number(adminReportFinance.profit || 0);
+    adminInstaPay =
+      Number(adminReportFinance.instaPay || 0);
 
+    adminDailyNetSales =
+      Number(adminReportFinance.dailyNetSales || 0);
+
+    adminBank =
+      Number(adminReportFinance.bank || 0);
+
+    adminProfit =
+      Number(adminReportFinance.profit || 0);
 
   }
 
+  /* =========================================================
+     7. BUILD SNAPSHOT
+     ========================================================= */
+
   const snapshot = {
+
     id: currentShift
       ? currentShift.id
       : 'S' + Date.now(),
-
 
     supabaseId: currentShift
       ? currentShift.supabaseId || null
@@ -291,72 +344,121 @@ function buildShiftSnapshot() {
       ? currentShift.startTime
       : '-',
 
-    endDate: new Date().toLocaleDateString(),
+    endDate:
+      new Date().toLocaleDateString(),
 
-    endTime: new Date().toLocaleTimeString([], {
-      hour: '2-digit',
-      minute: '2-digit'
-    }),
+    endTime:
+      new Date().toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit'
+      }),
 
     totalCash: totalCash,
-    totalInsta: totalInsta,
-    totalVisa: totalVisa,
-    totalDiscount: totalDisc,
-    totalSales: totalSales,
-    totalExpenses: totalExpenses,
-    dailyExpenses: totalExpenses,
-    netProfit: totalSales - totalExpenses,
-    totalOrders: snapshotSales.filter(function (ord) {
-      return String(ord.status || '').toLowerCase() === 'done';
-    }).length,
 
-    dailyOrders: snapshotSales.filter(function (ord) {
-      return String(ord.status || '').toLowerCase() === 'done';
-    }).length,
+    totalInsta: totalInsta,
+
+    totalVisa: totalVisa,
+
+    totalDiscount: totalDisc,
+
+    totalSales: totalSales,
+
+    totalExpenses: totalExpenses,
+
+    dailyExpenses: totalExpenses,
+
+    netProfit:
+      totalSales - totalExpenses,
+
+    totalOrders:
+      snapshotSales.filter(function (ord) {
+
+        return (
+          String(ord.status || '').toLowerCase() === 'done'
+        );
+
+      }).length,
+
+    dailyOrders:
+      snapshotSales.filter(function (ord) {
+
+        return (
+          String(ord.status || '').toLowerCase() === 'done'
+        );
+
+      }).length,
 
     deliveryToday: deliveryToday,
+
     overallDelivery: overallDelivery,
+
     cancelledOrders: cancelledOrders,
 
     bank: monthlyFinance.bank,
-    overallExpenses: monthlyFinance.overallExpenses,
-    overallOrders: monthlyFinance.overallOrders,
-    hurryApp: monthlyFinance.hurryApp || 0,
-    dailyHurryApp: totalVisa + totalDisc,
+
+    overallExpenses:
+      monthlyFinance.overallExpenses,
+
+    overallOrders:
+      monthlyFinance.overallOrders,
+
+    hurryApp:
+      monthlyFinance.hurryApp || 0,
+
+    dailyHurryApp:
+      totalVisa + totalDisc,
 
     adminReports: {
+
       cash: adminCash,
+
       instaPay: adminInstaPay,
+
       dailyNetSales: adminDailyNetSales,
+
       bank: adminBank,
+
       profit: adminProfit
+
     },
 
-    gamiyaSummary: buildGamiyaSummary(
-      gamiyaOrders,
-      currentShift ? currentShift.id : null
-    ),
+    gamiyaSummary:
+      buildGamiyaSummary(
+        gamiyaOrders,
+        currentShift ? currentShift.id : null
+      ),
 
-    sales: JSON.parse(JSON.stringify(snapshotSales)),
-    expenses: JSON.parse(JSON.stringify(snapshotExpenses)),
+    sales:
+      JSON.parse(
+        JSON.stringify(snapshotSales)
+      ),
 
-    gamiya: JSON.parse(
-      JSON.stringify(
-        gamiyaOrders.filter(function (rec) {
-          return (
-            currentShift &&
-            rec.shiftId === currentShift.id
-          );
-        })
+    expenses:
+      JSON.parse(
+        JSON.stringify(snapshotExpenses)
+      ),
+
+    gamiya:
+      JSON.parse(
+        JSON.stringify(
+          gamiyaOrders.filter(function (rec) {
+
+            return (
+              currentShift &&
+              rec.shiftId === currentShift.id
+            );
+
+          })
+        )
       )
-    )
-
 
   };
 
-  snapshot.hawalkRequests = getHawalkRequestsForShift(snapshot);
+  snapshot.hawalkRequests =
+    getHawalkRequestsForShift(snapshot);
 
   return snapshot;
+
 }
 
 

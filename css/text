@@ -1,0 +1,195 @@
+/* =====================================================
+   TUX POS — RESPONSIVE NAVBAR
+   ===================================================== */
+
+/* Desktop hamburger hidden */
+.mobile-nav-toggle {
+    display: none;
+}
+
+
+/* =====================================================
+   TABLETS AND MOBILE
+   ===================================================== */
+
+@media screen and (max-width: 900px) {
+
+    .top-nav {
+        position: relative;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 10px 14px;
+        z-index: 1000;
+    }
+
+    .mobile-nav-toggle {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        gap: 5px;
+
+        width: 42px;
+        height: 40px;
+
+        border: 1px solid #444;
+        border-radius: 8px;
+
+        background: #222;
+        cursor: pointer;
+        padding: 8px;
+        order: 2;
+    }
+
+    .mobile-nav-toggle span {
+        display: block;
+        width: 21px;
+        height: 2px;
+        background: #f1c40f;
+        border-radius: 3px;
+        transition: 0.25s;
+    }
+
+    /* Hamburger animation */
+    .mobile-nav-toggle.open span:nth-child(1) {
+        transform: translateY(7px) rotate(45deg);
+    }
+
+    .mobile-nav-toggle.open span:nth-child(2) {
+        opacity: 0;
+    }
+
+    .mobile-nav-toggle.open span:nth-child(3) {
+        transform: translateY(-7px) rotate(-45deg);
+    }
+
+    /* Navigation dropdown */
+    .top-nav .nav-tabs {
+        display: none;
+
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+
+        width: 100%;
+        max-height: calc(100vh - 100px);
+        overflow-y: auto;
+
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+
+        padding: 14px;
+        margin: 0;
+
+        background: #171717;
+        border: 1px solid #333;
+        border-radius: 0 0 12px 12px;
+
+        box-shadow: 0 10px 25px rgba(0,0,0,0.45);
+
+        z-index: 1001;
+    }
+
+    .top-nav .nav-tabs.mobile-nav-open {
+        display: flex;
+    }
+
+    /* Navigation buttons */
+    .top-nav .nav-tabs .nav-btn {
+        width: 100%;
+        min-height: 42px;
+        text-align: left;
+        justify-content: flex-start;
+        box-sizing: border-box;
+    }
+
+    /* Online users */
+    #navOnlineUsers {
+        width: 100%;
+        min-height: 35px;
+        box-sizing: border-box;
+        padding: 8px 10px !important;
+        white-space: normal !important;
+        flex-wrap: wrap;
+    }
+
+    #navOnlineUsersList {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    /* Shift controls */
+    .top-nav .shift-controls {
+        width: 100%;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 0;
+    }
+
+    .top-nav .shift-status {
+        width: 100%;
+    }
+
+    .top-nav .shift-btn {
+        flex: 1;
+        min-height: 40px;
+    }
+
+    /* Staff login */
+    .top-nav .staff-login-box {
+        width: 100%;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 0;
+    }
+
+    .top-nav .staff-status {
+        width: 100%;
+    }
+
+    .top-nav .staff-login-btn,
+    .top-nav .staff-logout-btn {
+        flex: 1;
+        min-height: 40px;
+    }
+
+    /* Clock */
+    .top-nav .nav-clock {
+        order: 3;
+        font-size: 12px;
+    }
+}
+
+
+/* =====================================================
+   SMALL MOBILE SCREENS
+   ===================================================== */
+
+@media screen and (max-width: 480px) {
+
+    .top-nav {
+        padding: 9px 10px;
+    }
+
+    .nav-brand {
+        font-size: 20px;
+    }
+
+    .top-nav .nav-tabs {
+        padding: 12px;
+    }
+
+    .top-nav .nav-tabs .nav-btn {
+        font-size: 13px;
+    }
+
+}

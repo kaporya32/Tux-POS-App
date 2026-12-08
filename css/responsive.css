@@ -1,0 +1,615 @@
+/* =========================================================
+   STOCK RESPONSIVE — GENERAL
+   ========================================================= */
+
+.stock-table-wrapper {
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+
+.stock-table {
+  min-width: 600px;
+  white-space: nowrap;
+}
+
+.stock-table th,
+.stock-table td {
+  padding: 9px 10px;
+}
+
+
+/* =========================================================
+   TABLET
+   ========================================================= */
+
+@media (max-width: 1100px) {
+  body {
+    padding: 5px;
+  }
+
+  .top-nav {
+    flex-wrap: wrap;
+    min-height: auto;
+  }
+
+  .nav-tabs {
+    order: 3;
+    width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    padding-bottom: 2px;
+  }
+
+  .nav-btn {
+    flex: 0 0 auto;
+  }
+
+  .nav-clock {
+    margin-left: auto;
+  }
+
+  .pos-container {
+    gap: 5px;
+  }
+
+  .menu-panel {
+    width: 62%;
+  }
+
+  .right-panel {
+    width: 38%;
+    min-width: 280px;
+  }
+
+  .menu-grid {
+    grid-template-columns:
+      repeat(3, minmax(0, 1fr)) !important;
+  }
+
+  .item-card {
+    min-height: 60px;
+  }
+
+  .stats-grid,
+  .worker-stats-grid {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+  }
+
+  #cashier-view .item-card {
+    min-height: 60px;
+  }
+}
+
+
+/* =========================================================
+   SMALL TABLET
+   ========================================================= */
+
+@media (max-width: 800px) {
+  body {
+    overflow-y: auto;
+    height: auto;
+    min-height: 100%;
+  }
+
+  .view-section {
+    overflow: visible;
+    min-height: 0;
+  }
+
+  .pos-container {
+    flex-direction: column;
+    height: auto;
+    overflow: visible;
+  }
+
+  .menu-panel,
+  .right-panel {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .menu-panel {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .right-panel {
+    height: auto;
+    overflow: visible;
+  }
+
+  .extras-panel {
+    max-height: none;
+  }
+
+  .order-panel {
+    min-height: 500px;
+  }
+
+  .workers-container {
+    grid-template-columns: 1fr;
+    height: auto;
+    overflow: visible;
+  }
+
+  .workers-left,
+  .workers-right {
+    max-height: none;
+  }
+}
+
+
+/* =========================================================
+   PHONE
+   ========================================================= */
+
+@media (max-width: 600px) {
+  body {
+    padding: 4px;
+    gap: 5px;
+  }
+
+  .top-nav {
+    padding: 6px;
+    gap: 6px;
+  }
+
+  .nav-brand {
+    font-size: 14px;
+  }
+
+  .staff-login-box {
+    max-width: 100%;
+  }
+
+  .staff-status {
+    max-width: 120px;
+  }
+
+  .nav-clock {
+    display: none;
+  }
+
+  .nav-tabs {
+    gap: 3px;
+  }
+
+  .nav-btn {
+    min-height: 36px;
+    padding: 7px 9px;
+    font-size: 10px;
+  }
+
+  .menu-panel {
+    padding: 6px;
+  }
+
+  .menu-grid {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr)) !important;
+    gap: 5px;
+  }
+
+  .item-card {
+    min-height: 62px;
+    padding: 8px 5px;
+  }
+
+  .section-title {
+    min-height: 30px;
+    font-size: 11px;
+  }
+
+  .payments {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .action-row {
+    flex-direction: column;
+  }
+
+  .btn-action,
+  .btn-send {
+    width: 100%;
+    flex: none;
+  }
+
+  .whatsapp-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .whatsapp-input,
+  .btn-whatsapp {
+    width: 100%;
+  }
+
+  .bottom-tools {
+    flex-wrap: wrap;
+  }
+
+  .tool-btn {
+    min-width: calc(50% - 3px);
+  }
+
+  .stats-grid,
+  .worker-stats-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .panel-box {
+    padding: 8px;
+  }
+
+  .workers-container {
+    padding: 6px;
+  }
+
+  .worker-btn-row {
+    flex-direction: column;
+  }
+
+  /* ---------- STOCK ---------- */
+
+  .stock-table-wrapper {
+    border-radius: 6px;
+  }
+
+  .stock-table {
+    font-size: 10px;
+  }
+
+  .stock-table th,
+  .stock-table td {
+    padding: 8px;
+  }
+
+  #stock-view .panel-box {
+    padding: 8px;
+  }
+
+  #stock-view .panel-box > div:first-child {
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  #addStockItemBtn {
+    min-height: 34px;
+  }
+}
+
+
+/* =========================================================
+   VERY SMALL PHONE
+   ========================================================= */
+
+@media (max-width: 400px) {
+  .menu-grid {
+    grid-template-columns: 1fr 1fr !important;
+  }
+
+  .item-card {
+    min-height: 58px;
+  }
+
+  .cart-item {
+    font-size: 10px;
+  }
+
+  .payments {
+    grid-template-columns: 1fr;
+  }
+
+  .staff-modal-box {
+    padding: 16px;
+  }
+}
+
+
+/* =========================================================
+   REDUCED MOTION
+   ========================================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+
+/* =========================================================
+   RESPONSIVE LAYOUTS FOR ALL VIEWS
+   ========================================================= */
+
+.panel-box,
+.workers-container,
+.workers-left,
+.workers-right,
+.kds-container {
+  min-width: 0;
+}
+
+.panel-box > *,
+.workers-left > *,
+.workers-right > * {
+  max-width: 100%;
+}
+
+.panel-box table,
+.workers-left table,
+.workers-right table {
+  max-width: 100%;
+}
+
+.mobile-nav-toggle {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .top-nav {
+    position: relative;
+    justify-content: flex-start;
+  }
+
+  .mobile-nav-toggle {
+    width: 38px;
+    height: 36px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    background: var(--tux-card);
+    border: 1px solid var(--tux-border);
+    border-radius: 5px;
+    cursor: pointer;
+  }
+
+  .mobile-nav-toggle span {
+    display: block;
+    width: 100%;
+    height: 2px;
+    background: var(--tux-text);
+    border-radius: 2px;
+  }
+
+  .nav-tabs {
+    display: none;
+    position: absolute;
+    top: calc(100% + 5px);
+    left: 0;
+    z-index: 1000;
+    order: initial;
+    width: 100%;
+    max-height: calc(100vh - 80px);
+    padding: 8px;
+    flex-direction: column;
+    align-items: stretch;
+    overflow-x: hidden;
+    overflow-y: auto;
+    background: var(--tux-panel);
+    border: 1px solid var(--tux-border);
+    border-radius: 7px;
+    box-shadow: 0 8px 24px var(--tux-shadow-heavy);
+  }
+
+  .nav-tabs.mobile-nav-open {
+    display: flex;
+  }
+
+  .nav-tabs .nav-btn {
+    width: 100%;
+    min-height: 40px;
+    justify-content: flex-start;
+    flex: 0 0 auto;
+    text-align: left;
+  }
+
+  .nav-tabs #navOnlineUsers {
+    min-height: 34px;
+    padding: 6px 10px !important;
+  }
+
+  .shift-controls {
+    margin: 0;
+    flex-wrap: wrap;
+  }
+
+  .staff-login-box {
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .panel-box {
+    height: auto;
+    overflow-x: hidden;
+  }
+
+  .panel-box table,
+  .workers-left table,
+  .workers-right table {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    white-space: nowrap;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media (max-width: 800px) {
+  .view-section {
+    height: auto;
+  }
+
+  .panel-box {
+    min-height: 0;
+  }
+
+  #expenses-view .panel-box,
+  #settings-view .panel-box {
+    grid-template-columns: minmax(0, 1fr) !important;
+    align-content: start;
+  }
+
+  #settings-view .panel-box > [style*="grid-column"] {
+    grid-column: 1 / -1 !important;
+  }
+
+  #expenses-view .panel-box > *,
+  #settings-view .panel-box > * {
+    min-width: 0;
+  }
+
+  .kds-container {
+    height: auto;
+    min-height: 60vh;
+  }
+
+  .orders-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  }
+
+  .stats-grid[style*="repeat(3"],
+  .stats-grid[style*="repeat(5"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  #hawalk-view .panel-box > div:first-child {
+    flex-wrap: wrap;
+  }
+
+  #hawalk-view .panel-box > div:first-child > div:last-child {
+    flex-wrap: wrap;
+  }
+
+  #settings-view .panel-box > div[style*="display:flex"] > button {
+    flex: 1 1 180px;
+  }
+}
+
+@media (max-width: 600px) {
+  body {
+    width: 100%;
+    min-width: 0;
+    padding: 4px;
+  }
+
+  .top-nav {
+    min-height: 44px;
+  }
+
+  .nav-clock {
+    display: block;
+    min-width: 0;
+    margin-left: auto;
+    font-size: 10px;
+  }
+
+  .panel-box {
+    padding: 8px;
+  }
+
+  .panel-box h2 {
+    overflow-wrap: anywhere;
+  }
+
+  .stats-grid[style*="repeat(3"],
+  .stats-grid[style*="repeat(5"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  #expenses-view .panel-box > div {
+    min-width: 0;
+  }
+
+  #gamiya-view .panel-box > div:first-of-type {
+    flex-wrap: wrap;
+  }
+
+  #gamiyaWorkerFilter {
+    min-width: 0;
+    flex: 1 1 140px;
+  }
+
+  #hawalk-view .panel-box > div:first-child {
+    align-items: flex-start !important;
+    gap: 8px;
+  }
+
+  #hawalk-view .panel-box > div:first-child > div:last-child {
+    width: 100%;
+  }
+
+  .worker-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .workers-container {
+    padding: 6px;
+    gap: 6px;
+  }
+
+  .workers-left,
+  .workers-right {
+    padding: 8px;
+  }
+
+  .worker-summary-table,
+  .expenses-table,
+  .settings-table,
+  .stock-table {
+    font-size: 10px;
+  }
+
+  .worker-summary-table th,
+  .worker-summary-table td,
+  .expenses-table th,
+  .expenses-table td,
+  .settings-table th,
+  .settings-table td,
+  .stock-table th,
+  .stock-table td {
+    padding: 7px 6px;
+  }
+
+  .staff-modal {
+    padding: 10px;
+  }
+
+  .staff-modal-box {
+    width: min(100%, 420px);
+    max-height: calc(100vh - 20px);
+    overflow-y: auto;
+  }
+}
+
+@media (max-width: 400px) {
+  .stats-grid[style*="repeat(3"],
+  .stats-grid[style*="repeat(5"] {
+    grid-template-columns: 1fr !important;
+  }
+
+  .nav-clock {
+    font-size: 9px;
+  }
+
+  .kds-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .worker-btn-row,
+  .staff-modal-buttons {
+    flex-wrap: wrap;
+  }
+}

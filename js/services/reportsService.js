@@ -11,9 +11,9 @@
    ========================================================= */
 
 let reportSales = [];
-
 let reportExpenses = [];
 
+let reportExpensesLoadSucceeded = false;
 
 /* =========================================================
    REPORTS REALTIME
@@ -40,226 +40,200 @@ async function loadReportSalesFromSupabase() {
 
   try {
 
-    const { data, error } =
-      await supabaseClient
-        .from('orders')
-        .select(`
-          id,
-          order_number,
-          shift_id,
-          staff_id,
-          staff_name,
-          total,
-          cash_paid,
-          insta_paid,
-          visa_paid,
-          discount,
-          delivery_fee,
-          status,
-          note,
-          created_at,
-          completed_at,
-          order_items (
+    const allOrders = [];
+    const pageSize = 1000;
+    let from = 0;
+
+    /*
+      Load every historical order in pages.
+      This avoids Supabase's default 1,000-row limit.
+    */
+
+    while (true) {
+
+      const { data, error } =
+        await supabaseClient
+          .from('orders')
+          .select(`
             id,
-            menu_item_id,
-            name,
-            price,
-            quantity,
-            extras,
-            created_at
-          )
-        `)
-        .order('created_at', {
-          ascending: false
-        });
+            order_number,
+            shift_id,
+            staff_id,
+            staff_name,
+            total,
+            cash_paid,
+            insta_paid,
+            visa_paid,
+            discount,
+            delivery_fee,
+            status,
+            note,
+            created_at,
+            completed_at,
+            order_items (
+              id,
+              menu_item_id,
+              name,
+              price,
+              quantity,
+              extras,
+              created_at
+            )
+          `)
+          .order('created_at', {
+            ascending: false
+          })
+          .order('id', {
+            ascending: false
+          })
+          .range(from, from + pageSize - 1);
 
 
-    if (error) {
+      if (error) {
+        throw error;
+      }
 
-      console.error(
-        'TUX POS — Failed to load report sales:',
-        error
-      );
+      const page = data || [];
 
-      reportSales = [];
+      allOrders.push(...page);
 
-      return [];
+      if (page.length < pageSize) {
+        break;
+      }
+
+      from += pageSize;
 
     }
 
 
-    reportSales =
-      (data || []).map(
-        function (order) {
+    reportSales = allOrders.map(function (order) {
 
-          const createdAt =
-            order.created_at
-              ? new Date(order.created_at)
-              : new Date();
+      const createdAt =
+        order.created_at
+          ? new Date(order.created_at)
+          : new Date();
 
 
-          const items =
-            (order.order_items || [])
-              .map(function (item) {
-
-                return {
-
-                  id:
-                    item.id,
-
-                  menuItemId:
-                    item.menu_item_id || null,
-
-                  name:
-                    item.name || '',
-
-                  price:
-                    Number(
-                      item.price || 0
-                    ),
-
-                  qty:
-                    Number(
-                      item.quantity || 0
-                    ),
-
-                  quantity:
-                    Number(
-                      item.quantity || 0
-                    ),
-
-                  extras:
-                    item.extras || []
-
-                };
-
-              });
-
+      const items =
+        (order.order_items || []).map(function (item) {
 
           return {
 
-            id:
-              order.id,
+            id: item.id,
 
-            supabaseId:
-              order.id,
+            menuItemId:
+              item.menu_item_id || null,
 
-            orderNum:
-              Number(
-                order.order_number || 0
-              ),
+            name:
+              item.name || '',
 
-            orderNumber:
-              Number(
-                order.order_number || 0
-              ),
+            price:
+              Number(item.price || 0),
 
-            shiftId:
-              order.shift_id || null,
+            qty:
+              Number(item.quantity || 0),
 
-            staffId:
-              order.staff_id || null,
+            quantity:
+              Number(item.quantity || 0),
 
-            staffName:
-              order.staff_name || '-',
-
-            total:
-              Number(
-                order.total || 0
-              ),
-
-            cashPaid:
-              Number(
-                order.cash_paid || 0
-              ),
-
-            instaPaid:
-              Number(
-                order.insta_paid || 0
-              ),
-
-            visaPaid:
-              Number(
-                order.visa_paid || 0
-              ),
-
-            discount:
-              Number(
-                order.discount || 0
-              ),
-
-            // DELIVERY FEE
-            deliveryFee:
-              Math.max(
-                0,
-                Number(
-                  order.delivery_fee ?? 0
-                )
-              ),
-
-            status:
-              order.status || 'preparing',
-
-            // ORDER NOTE
-            note:
-              String(
-                order.note || ''
-              ),
-
-            time:
-              createdAt.toLocaleTimeString(
-                [],
-                {
-                  hour: '2-digit',
-                  minute: '2-digit'
-                }
-              ),
-
-            date:
-              createdAt.toLocaleDateString(),
-
-            createdAt:
-              order.created_at,
-
-            completedAt:
-              order.completed_at || null,
-
-            items:
-              items
+            extras:
+              item.extras || []
 
           };
 
-        }
-      );
+        });
+
+
+      return {
+
+        id: order.id,
+
+        supabaseId: order.id,
+
+        orderNum:
+          Number(order.order_number || 0),
+
+        orderNumber:
+          Number(order.order_number || 0),
+
+        shiftId:
+          order.shift_id || null,
+
+        staffId:
+          order.staff_id || null,
+
+        staffName:
+          order.staff_name || '-',
+
+        total:
+          Number(order.total || 0),
+
+        cashPaid:
+          Number(order.cash_paid || 0),
+
+        instaPaid:
+          Number(order.insta_paid || 0),
+
+        visaPaid:
+          Number(order.visa_paid || 0),
+
+        discount:
+          Number(order.discount || 0),
+
+        deliveryFee:
+          Math.max(
+            0,
+            Number(order.delivery_fee ?? 0)
+          ),
+
+        status:
+          order.status || 'preparing',
+
+        note:
+          String(order.note || ''),
+
+        time:
+          createdAt.toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit'
+          }),
+
+        date:
+          createdAt.toLocaleDateString(),
+
+        createdAt:
+          order.created_at,
+
+        completedAt:
+          order.completed_at || null,
+
+        items:
+          items
+
+      };
+
+    });
 
 
     console.log(
-      'TUX POS — Report sales loaded:',
+      'TUX POS — All historical orders loaded:',
       reportSales.length
     );
 
-
     console.log(
-      'TUX POS — Orders with delivery fees:',
-      reportSales.filter(
-        function (order) {
-          return order.deliveryFee > 0;
-        }
-      ).length
+      'TUX POS — Overall completed delivery:',
+      reportSales
+        .filter(order =>
+          ['done', 'completed'].includes(
+            String(order.status || '').toLowerCase()
+          )
+        )
+        .reduce(
+          (total, order) =>
+            total + order.deliveryFee,
+          0
+        )
     );
-
-
-    console.log(
-      'TUX POS — Orders with notes:',
-      reportSales.filter(
-        function (order) {
-          return Boolean(
-            String(order.note || '').trim()
-          );
-        }
-      ).length
-    );
-
 
     return reportSales;
 
@@ -288,6 +262,8 @@ async function loadReportSalesFromSupabase() {
 
 async function loadReportExpensesFromSupabase() {
 
+  reportExpensesLoadSucceeded = false;
+
   try {
 
     const { data, error } =
@@ -298,7 +274,6 @@ async function loadReportExpensesFromSupabase() {
           ascending: false
         });
 
-
     if (error) {
 
       console.error(
@@ -306,115 +281,84 @@ async function loadReportExpensesFromSupabase() {
         error
       );
 
-      reportExpenses = [];
-
       return [];
 
     }
 
-
     reportExpenses =
-      (data || []).map(
-        function (expense) {
+      (data || []).map(function (expense) {
 
-          const createdAt =
-            expense.created_at
-              ? new Date(
-                  expense.created_at
-                )
-              : new Date();
+        const createdAt =
+          expense.created_at
+            ? new Date(expense.created_at)
+            : new Date();
 
+        return {
 
-          return {
+          id: expense.id,
 
-            id:
-              expense.id,
+          supabaseId: expense.id,
 
-            supabaseId:
-              expense.id,
+          shiftId: expense.shift_id || null,
 
-            shiftId:
-              expense.shift_id || null,
+          name: expense.name || '',
 
-            name:
-              expense.name || '',
+          category: expense.category || '',
 
-            category:
-              expense.category || '',
+          cost: Number(expense.cost || 0),
 
-            cost:
-              Number(
-                expense.cost || 0
-              ),
+          qty:
+            expense.quantity !== null &&
+            expense.quantity !== undefined
+              ? Number(expense.quantity)
+              : 0,
 
-            qty:
-              expense.quantity !== null &&
-              expense.quantity !== undefined
-                ? Number(
-                    expense.quantity
-                  )
-                : 0,
+          quantity:
+            expense.quantity !== null &&
+            expense.quantity !== undefined
+              ? Number(expense.quantity)
+              : 0,
 
-            quantity:
-              expense.quantity !== null &&
-              expense.quantity !== undefined
-                ? Number(
-                    expense.quantity
-                  )
-                : 0,
+          unit: expense.unit || '',
 
-            unit:
-              expense.unit || '',
+          workerId: expense.worker_id || null,
 
-            workerId:
-              expense.worker_id || null,
+          notes: expense.notes || '',
 
-            notes:
-              expense.notes || '',
+          stockKey: expense.stock_key || null,
 
-            stockKey:
-              expense.stock_key || null,
+          time: createdAt.toLocaleTimeString(
+            [],
+            {
+              hour: '2-digit',
+              minute: '2-digit'
+            }
+          ),
 
-            time:
-              createdAt.toLocaleTimeString(
-                [],
-                {
-                  hour: '2-digit',
-                  minute: '2-digit'
-                }
-              ),
+          date: createdAt.toLocaleDateString(),
 
-            date:
-              createdAt.toLocaleDateString(),
+          createdAt: expense.created_at
 
-            createdAt:
-              expense.created_at
+        };
 
-          };
+      });
 
-        }
-      );
-
+    reportExpensesLoadSucceeded = true;
 
     return reportExpenses;
 
-  }
-
-  catch (error) {
+  } catch (error) {
 
     console.error(
       'TUX POS — Report expenses loading failed:',
       error
     );
 
-    reportExpenses = [];
-
     return [];
 
   }
 
 }
-
 
 /* =========================================================
    LOAD ALL REPORT DATA
@@ -468,27 +412,27 @@ function getReportSalesForCurrentShift() {
 
   if (
     !currentShift ||
-    !currentShift.supabaseId
+    !currentShift.supabaseId ||
+    !Array.isArray(reportSales)
   ) {
-
     return [];
-
   }
 
-
-  return reportSales.filter(
-    function (order) {
-
-      return (
-        order.shiftId ===
-        currentShift.supabaseId
-      );
-
-    }
+  const activeShiftId = String(
+    currentShift.supabaseId
   );
 
-}
+  return reportSales.filter(function (order) {
 
+    return (
+      order.shiftId !== null &&
+      order.shiftId !== undefined &&
+      String(order.shiftId) === activeShiftId
+    );
+
+  });
+
+}
 
 /* =========================================================
    GET CURRENT SHIFT EXPENSES FOR REPORTS
@@ -498,27 +442,27 @@ function getReportExpensesForCurrentShift() {
 
   if (
     !currentShift ||
-    !currentShift.supabaseId
+    !currentShift.supabaseId ||
+    !Array.isArray(reportExpenses)
   ) {
-
     return [];
-
   }
 
-
-  return reportExpenses.filter(
-    function (expense) {
-
-      return (
-        expense.shiftId ===
-        currentShift.supabaseId
-      );
-
-    }
+  const activeShiftId = String(
+    currentShift.supabaseId
   );
 
-}
+  return reportExpenses.filter(function (expense) {
 
+    return (
+      expense.shiftId !== null &&
+      expense.shiftId !== undefined &&
+      String(expense.shiftId) === activeShiftId
+    );
+
+  });
+
+}
 
 /* =========================================================
    GET CURRENT SHIFT DONE SALES

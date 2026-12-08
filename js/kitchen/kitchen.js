@@ -324,6 +324,7 @@ function getKitchenPaymentMethod(ord) {
 
 
 function renderKitchenBoard() {
+
   const container = document.getElementById(
     'kdsOrdersContainer'
   );
@@ -353,6 +354,7 @@ function renderKitchenBoard() {
   let html = '';
 
   kitchenOrders.forEach(function (ord, index) {
+
     const statusClass = ord.status;
 
     const statusText =
@@ -376,7 +378,9 @@ function renderKitchenBoard() {
     let itemsHtml = '';
 
     if (Array.isArray(ord.items)) {
+
       ord.items.forEach(function (it) {
+
         const itemTotal =
           Number(it.price || 0) *
           Number(it.qty || 1);
@@ -387,7 +391,9 @@ function renderKitchenBoard() {
           Array.isArray(it.extras) &&
           it.extras.length > 0
         ) {
+
           it.extras.forEach(function (extra) {
+
             const extraName =
               getKitchenExtraName(extra);
 
@@ -426,6 +432,7 @@ function renderKitchenBoard() {
 
         itemsHtml += `
           <div style="margin-bottom:12px;">
+
             <div class="oc-item-row" style="
               display:flex;
               justify-content:space-between;
@@ -443,6 +450,7 @@ function renderKitchenBoard() {
             </div>
 
             ${extrasHtml}
+
           </div>
         `;
       });
@@ -450,9 +458,6 @@ function renderKitchenBoard() {
 
     /*
      * PERMISSIONS
-     *
-     * Admin and Tux Admin can change kitchen orders.
-     * The Done button remains disabled for completed orders.
      */
 
     const doneBtnDisabled =
@@ -475,42 +480,87 @@ function renderKitchenBoard() {
       getKitchenPaymentMethod(ord);
 
     /*
-     * DISPLAY ORDER NOTE
+     * MULTIPLE ORDER NOTES
      */
 
-    const noteHtml =
-      String(ord.note || '').trim()
-        ? `
-          <div style="
-            margin:10px 0;
-            padding:10px;
-            background:#352f17;
-            border-left:4px solid #f1c40f;
-            border-radius:5px;
-            color:#f1c40f;
+    let orderNotes = [];
+
+    if (Array.isArray(ord.notes)) {
+
+      orderNotes = ord.notes;
+
+    } else if (typeof ord.note === 'string') {
+
+      orderNotes = ord.note
+        .split('\n')
+        .map(function (note) {
+          return note.trim();
+        });
+
+    }
+
+    orderNotes = orderNotes.filter(function (note) {
+      return String(note).trim().length > 0;
+    });
+
+    let noteHtml = '';
+
+    if (orderNotes.length > 0) {
+
+      let notesListHtml = '';
+
+      orderNotes.forEach(function (note) {
+
+        notesListHtml += `
+          <li style="
+            margin-bottom:5px;
             overflow-wrap:anywhere;
           ">
-            <div style="
-              font-size:11px;
-              font-weight:bold;
-              margin-bottom:5px;
-            ">
-              📝 ORDER NOTE
-            </div>
+            ${escapeKitchenPrintText(note)}
+          </li>
+        `;
+      });
 
-            <div style="
-              font-size:14px;
-              white-space:pre-wrap;
-              line-height:1.5;
-            ">${escapeKitchenPrintText(ord.note)}</div>
+      noteHtml = `
+        <div style="
+          margin:10px 0;
+          padding:10px;
+          background:#352f17;
+          border-left:4px solid #f1c40f;
+          border-radius:5px;
+          color:#f1c40f;
+        ">
+
+          <div style="
+            font-size:11px;
+            font-weight:bold;
+            margin-bottom:7px;
+          ">
+            📝 ORDER NOTES (${orderNotes.length})
           </div>
-        `
-        : '';
+
+          <ol style="
+            margin:0;
+            padding-left:22px;
+            font-size:14px;
+            line-height:1.6;
+          ">
+            ${notesListHtml}
+          </ol>
+
+        </div>
+      `;
+    }
+
+    /*
+     * ORDER CARD
+     */
 
     html += `
       <div class="order-card ${statusClass}">
 
         <div class="oc-top">
+
           <span>
             Order #${Number(ord.orderNum)}
           </span>
@@ -525,6 +575,7 @@ function renderKitchenBoard() {
             onclick="printKitchenOrder(${index})">
             Print
           </button>
+
         </div>
 
         <div style="
@@ -533,6 +584,7 @@ function renderKitchenBoard() {
           gap:3px;
           margin:4px 0 12px;
         ">
+
           <span style="
             font-size:13px;
             color:#d0d0d0;
@@ -546,6 +598,7 @@ function renderKitchenBoard() {
           ">
             ${escapeKitchenPrintText(fullDate)}
           </span>
+
         </div>
 
         <div class="oc-items">
@@ -554,7 +607,7 @@ function renderKitchenBoard() {
 
         ${noteHtml}
 
-        <!-- ORDER TOTAL — NO DISCOUNT DISPLAY -->
+        <!-- ORDER TOTAL -->
 
         <div style="
           display:flex;
@@ -565,6 +618,7 @@ function renderKitchenBoard() {
           margin-top:4px;
           border-top:1px solid rgba(255,255,255,0.08);
         ">
+
           <strong style="
             font-size:14px;
             color:#f0f0f0;
@@ -579,6 +633,7 @@ function renderKitchenBoard() {
           ">
             ${Number(ord.total || 0).toFixed(2)} LE
           </strong>
+
         </div>
 
         <div style="
@@ -587,15 +642,18 @@ function renderKitchenBoard() {
           align-items:center;
           margin-top:8px;
         ">
+
           <span class="oc-status" style="
             background:${statusBg};
             color:white;
           ">
             ${statusText}
           </span>
+
         </div>
 
         <div class="oc-buttons">
+
           <button
             class="oc-btn btn-done"
             style="${doneBtnDisabled}"
@@ -611,6 +669,7 @@ function renderKitchenBoard() {
             onclick="updateOrderStatus(${index}, 'cancelled')">
             Cancel
           </button>
+
         </div>
 
       </div>
@@ -630,156 +689,243 @@ function renderKitchenBoard() {
 
 
 async function updateOrderStatus(index, newStatus) {
-  /*
-   * AUTHORIZATION
-   * Admin and Tux Admin can change kitchen order statuses.
-   * Workers retain their existing behavior.
-   */
 
-  const activeRole =
-    typeof getActiveRole === 'function'
-      ? getActiveRole()
-      : null;
+    /* =====================================================
+       AUTHORIZATION
+    ===================================================== */
 
-  const isAdmin =
-    activeRole === 'admin' ||
-    activeRole === 'tuxadmin';
+    const activeRole =
+        typeof getActiveRole === 'function'
+            ? getActiveRole()
+            : null;
 
-  const activeWorkers =
-    typeof getActiveWorkers === 'function'
-      ? getActiveWorkers()
-      : [];
+    const isAdmin =
+        activeRole === 'admin' ||
+        activeRole === 'tuxadmin';
 
-  if (
-    !isAdmin &&
-    activeWorkers.length === 0
-  ) {
-    alert('Please login as staff first.');
-    return;
-  }
+    const activeWorkers =
+        typeof getActiveWorkers === 'function'
+            ? getActiveWorkers()
+            : [];
 
-  /*
-   * FIND ORDER
-   */
+    if (!isAdmin && activeWorkers.length === 0) {
 
-  const ord = kitchenOrders[index];
+        alert('Please login as staff first.');
 
-  if (!ord) {
-    return;
-  }
+        return;
+    }
 
-  if (!ord.supabaseId) {
-    alert(
-      'This order is not connected to Supabase.'
-    );
-    return;
-  }
 
-  /*
-   * VALIDATE STATUS
-   */
+    /* =====================================================
+       FIND ORDER
+    ===================================================== */
 
-  const allowedStatuses = [
-    'preparing',
-    'done',
-    'cancelled'
-  ];
+    const ord = kitchenOrders[index];
 
-  if (!allowedStatuses.includes(newStatus)) {
-    alert('Invalid order status.');
-    return;
-  }
+    if (!ord) {
+        return;
+    }
 
-  /*
-   * DEDUCT STOCK ONLY WHEN TRANSITIONING TO DONE
-   */
+    if (!ord.supabaseId) {
 
-  if (
-    ord.status !== 'done' &&
-    newStatus === 'done'
-  ) {
+        alert(
+            'This order is not connected to Supabase.'
+        );
+
+        return;
+    }
+
+
+    /* =====================================================
+       VALIDATE STATUS
+    ===================================================== */
+
+    const allowedStatuses = [
+        'preparing',
+        'done',
+        'cancelled'
+    ];
+
+    if (!allowedStatuses.includes(newStatus)) {
+
+        alert('Invalid order status.');
+
+        return;
+    }
+
+
+    /* =====================================================
+       IGNORE SAME STATUS
+    ===================================================== */
+
+    if (ord.status === newStatus) {
+        return;
+    }
+
+
+    /* =====================================================
+       STOCK TRANSITIONS
+    ===================================================== */
+
+    let stockAction = null;
+
+    // Preparing → Done
+    // Cancelled → Done
+
     if (
-      typeof deductStockForOrder !== 'function'
+        newStatus === 'done' &&
+        ord.status !== 'done'
     ) {
-      alert('Stock service is not available.');
-      return;
+
+        stockAction = 'deduct';
+
     }
 
-    const stockDeducted =
-      await deductStockForOrder(ord);
 
-    if (!stockDeducted) {
-      alert(
-        'Could not deduct stock. The order was not marked as Done.'
-      );
-      return;
+    // Done → Cancelled
+
+    else if (
+        ord.status === 'done' &&
+        newStatus === 'cancelled'
+    ) {
+
+        stockAction = 'restore';
+
     }
-  }
 
-  /*
-   * SAVE STATUS TO SUPABASE
-   */
 
-  let updatedOrder;
+    /* =====================================================
+       PROCESS STOCK
+    ===================================================== */
 
-  try {
-    updatedOrder =
-      await updateOrderStatusInSupabase(
-        ord.supabaseId,
-        newStatus
-      );
-  } catch (error) {
-    console.error(
-      'TUX POS — Failed to update order status:',
-      error
+    if (stockAction !== null) {
+
+        if (
+            typeof deductStockForOrder !== 'function'
+        ) {
+
+            alert('Stock service is not available.');
+
+            return;
+        }
+
+        const stockUpdated =
+            await deductStockForOrder(
+                ord,
+                stockAction
+            );
+
+        if (!stockUpdated) {
+
+            alert(
+                stockAction === 'restore'
+                    ? 'Could not restore stock. The order was not cancelled.'
+                    : 'Could not deduct stock. The order was not marked as Done.'
+            );
+
+            return;
+        }
+
+    }
+
+
+    /* =====================================================
+       SAVE STATUS TO SUPABASE
+    ===================================================== */
+
+    let updatedOrder;
+
+    try {
+
+        updatedOrder =
+            await updateOrderStatusInSupabase(
+                ord.supabaseId,
+                newStatus
+            );
+
+    } catch (error) {
+
+        console.error(
+            'TUX POS — Failed to update order status:',
+            error
+        );
+
+        alert(
+            'Could not update the order status in Supabase.'
+        );
+
+        return;
+    }
+
+
+    if (!updatedOrder) {
+
+        alert(
+            'Could not update the order status in Supabase.'
+        );
+
+        return;
+    }
+
+
+    /* =====================================================
+       UPDATE LOCAL ORDER
+    ===================================================== */
+
+    ord.status = updatedOrder.status;
+
+
+    /* =====================================================
+       UPDATE COMPLETED SALES
+    ===================================================== */
+
+    if (Array.isArray(completedSales)) {
+
+        completedSales.forEach(function (sale) {
+
+            if (sale.orderNum === ord.orderNum) {
+
+                sale.status = updatedOrder.status;
+
+            }
+
+        });
+
+    }
+
+
+    /* =====================================================
+       REFRESH UI
+    ===================================================== */
+
+    if (
+        typeof renderKitchenBoard === 'function'
+    ) {
+
+        renderKitchenBoard();
+
+    }
+
+    if (
+        typeof renderSalesReport === 'function'
+    ) {
+
+        renderSalesReport();
+
+    }
+
+
+    console.log(
+        'TUX POS — Order status updated:',
+        {
+            order: ord.orderNum,
+            previousStatus: ord.status,
+            newStatus: updatedOrder.status,
+            stockAction: stockAction
+        }
     );
 
-    alert(
-      'Could not update the order status in Supabase.'
-    );
-
-    return;
-  }
-
-  if (!updatedOrder) {
-    alert(
-      'Could not update the order status in Supabase.'
-    );
-    return;
-  }
-
-  ord.status = updatedOrder.status;
-
-  /*
-   * UPDATE MATCHING LOCAL SALES RECORDS
-   */
-
-  if (Array.isArray(completedSales)) {
-    completedSales.forEach(function (sale) {
-      if (sale.orderNum === ord.orderNum) {
-        sale.status = updatedOrder.status;
-      }
-    });
-  }
-
-  /*
-   * REFRESH UI
-   */
-
-  if (typeof renderKitchenBoard === 'function') {
-    renderKitchenBoard();
-  }
-
-  if (typeof renderSalesReport === 'function') {
-    renderSalesReport();
-  }
-
-  console.log(
-    'TUX POS — Order status updated:',
-    updatedOrder
-  );
 }
-
 
 
 
@@ -1093,10 +1239,9 @@ async function printKitchenOrder(index) {
   /* =========================================================
      RECEIPT HTML
      ========================================================= */
-
-  const logoPath = 'assets/tux-logo.jpeg';
-  const menuImagePath = 'menu.jpg';
-
+const logoPath = 'assets/tux-logo.jpeg';
+const menuImagePath =
+  'https://phqbvspvojvrgdagjlow.supabase.co/storage/v1/object/public/tux-menu/menu.jpeg';
   const date = new Date(
     ord.createdAt ||
     ord.created_at ||
@@ -1487,16 +1632,6 @@ async function printKitchenOrder(index) {
         <div id="qrcode"></div>
       </div>
 
-      <div class="menu-section">
-        <strong>Our Menu</strong>
-
-        <img
-          src="${menuImagePath}"
-          class="menu-image"
-          alt="TUX Menu"
-          onerror="this.style.display='none'"
-        >
-      </div>
 
       <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"><\/script>
 

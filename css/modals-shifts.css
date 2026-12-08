@@ -1,0 +1,216 @@
+/* =========================================================
+   STAFF LOGIN MODAL
+   ========================================================= */
+
+.staff-modal {
+  display: none;
+
+  position: fixed;
+
+  inset: 0;
+
+  background: rgba(3, 5, 8, 0.82);
+
+  z-index: 9999;
+
+  align-items: center;
+  justify-content: center;
+
+  padding: 16px;
+}
+
+.staff-modal.active {
+  display: flex;
+}
+
+.staff-modal-box {
+  width: min(360px, 100%);
+
+  background: var(--tux-panel);
+
+  border: 1px solid var(--tux-border-light);
+
+  border-radius: 10px;
+
+  padding: 20px;
+
+  box-shadow: 0 15px 50px var(--tux-shadow-heavy);
+}
+
+.staff-modal-box h3 {
+  margin: 0 0 12px 0;
+
+  color: var(--tux-yellow);
+
+  text-align: center;
+
+  font-size: 16px;
+}
+
+.staff-modal-info {
+  text-align: center;
+
+  color: var(--tux-muted);
+
+  font-size: 10px;
+
+  line-height: 1.5;
+
+  margin-bottom: 12px;
+}
+
+.staff-password-input {
+  width: 100%;
+
+  min-height: 42px;
+
+  padding: 9px 10px;
+
+  background: var(--tux-input);
+
+  border: 1px solid var(--tux-border);
+
+  border-radius: 6px;
+
+  color: white;
+
+  font-size: 14px;
+
+  text-align: center;
+
+  outline: none;
+}
+
+.staff-password-input:focus {
+  border-color: var(--tux-red);
+
+  box-shadow:
+    0 0 0 2px rgba(229, 72, 77, 0.1);
+}
+
+.staff-modal-buttons {
+  display: flex;
+
+  gap: 7px;
+
+  margin-top: 12px;
+}
+
+.staff-modal-buttons button {
+  flex: 1;
+
+  min-height: 38px;
+
+  border: none;
+
+  border-radius: 6px;
+
+  padding: 8px;
+
+  cursor: pointer;
+
+  font-weight: 800;
+
+  color: white;
+}
+
+.staff-modal-login {
+  background: var(--tux-green-dark);
+}
+
+.staff-modal-logout {
+  background: var(--tux-red-dark);
+}
+
+.staff-modal-cancel {
+  background: #3b4653;
+}
+
+.staff-modal-buttons button:hover {
+  filter: brightness(1.08);
+}
+
+
+/* =========================================================
+   SHIFT CONTROLS
+   ========================================================= */
+
+.shift-controls {
+  display: flex;
+
+  align-items: center;
+
+  gap: 5px;
+
+  margin-left: 6px;
+}
+
+.shift-btn {
+  min-height: 32px;
+
+  border: none;
+
+  border-radius: 5px;
+
+  padding: 6px 10px;
+
+  color: white;
+
+  font-size: 10px;
+
+  font-weight: 800;
+
+  cursor: pointer;
+
+  white-space: nowrap;
+}
+
+.shift-start {
+  background: var(--tux-green-dark);
+}
+
+.shift-end {
+  background: var(--tux-red-dark);
+}
+
+.shift-status {
+  font-size: 9px;
+
+  color: var(--tux-muted);
+
+  white-space: nowrap;
+}
+
+.shift-history-card {
+  background: var(--tux-card);
+
+  border: 1px solid var(--tux-border);
+
+  border-radius: 6px;
+
+  padding: 8px;
+
+  margin-bottom: 5px;
+}
+
+.shift-history-card button {
+  border: none;
+
+  border-radius: 4px;
+
+  background: #2568bd;
+
+  color: white;
+
+  min-height: 30px;
+
+  padding: 5px 9px;
+
+  cursor: pointer;
+
+  font-size: 9px;
+
+  font-weight: 800;
+}
+
+

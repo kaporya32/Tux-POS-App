@@ -797,7 +797,12 @@ async function finalizeEndShift() {
     const adminDailyNetSalesBeforeEnd = Number(
       adminReportFinance.dailyNetSales || 0
     );
-
+    snapshot.adminReports = {
+      ...(snapshot.adminReports || {}),
+      cash: adminCashBeforeEnd,
+      instaPay: adminInstaPayBeforeEnd,
+      dailyNetSales: adminDailyNetSalesBeforeEnd
+    };
     /* =========================================================
        7. SAVE PRELIMINARY SHIFT HISTORY
        ========================================================= */
@@ -842,9 +847,9 @@ async function finalizeEndShift() {
     }
 
     shiftClosed = true;
-
     /* =========================================================
        9. APPLY MONTHLY FINANCE ONCE
+       Database reads amounts from saved Shift History.
        ========================================================= */
 
     const {
@@ -853,24 +858,19 @@ async function finalizeEndShift() {
     } = await supabaseClient.rpc(
       'apply_shift_finance_once',
       {
-        p_shift_id: endingShiftId,
-        p_month_key: monthKey,
-        p_bank_added: bankAdded,
-        p_expenses_added: expensesAdded,
-        p_orders_added: ordersAdded,
-        p_hurry_app_added: hurryAppAdded
+        p_shift_id: endingShiftId
       }
     );
 
     if (financeError) {
       console.error(
         'TUX POS — Monthly finance RPC failed:',
-        financeError
+        JSON.stringify(financeError, null, 2)
       );
 
       throw new Error(
         'The shift is closed, but monthly finance processing failed. ' +
-        'Verify shift_finance_processed and report_finance in Supabase. ' +
+        'Check the RPC error and shift_finance_processed. ' +
         'Do not manually add the amounts.'
       );
     }
@@ -896,7 +896,6 @@ async function finalizeEndShift() {
       'TUX POS — Monthly finance result:',
       financeResult
     );
-
     /* =========================================================
        10. RELOAD MONTHLY FINANCE
        ========================================================= */
@@ -925,11 +924,11 @@ async function finalizeEndShift() {
       );
     }
 
-   const adminReportsResult =
-  await updateAdminReportsAtEndShift({
-    shiftId: endingShiftId,
-    businessDate: businessDate
-  });
+    const adminReportsResult =
+      await updateAdminReportsAtEndShift({
+        shiftId: endingShiftId,
+        businessDate: businessDate
+      });
 
     if (adminReportsResult !== true) {
       throw new Error(
@@ -1142,10 +1141,9 @@ async function finalizeEndShift() {
       `Shift ${snapshot.shiftNumber ?? ''} ended successfully.\n` +
       `Business date: ${businessDate}\n` +
       `Monthly finance period: ${monthKey}\n` +
-      `Monthly finance: ${
-        financeResult.already_processed
-          ? 'already processed; no duplicate amounts added'
-          : 'updated successfully'
+      `Monthly finance: ${financeResult.already_processed
+        ? 'already processed; no duplicate amounts added'
+        : 'updated successfully'
       }\n` +
       `Admin Reports: saved successfully`
     );

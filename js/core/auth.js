@@ -2562,13 +2562,13 @@ async function staffLogout(password) {
       return;
     }
 
-    if (
-      !confirm(
-        'Are you sure you want to log out TUX Admin?'
-      )
-    ) {
-      return;
-    }
+   if (
+  !(await tuxConfirm(
+    'Are you sure you want to log out TUX Admin?'
+  ))
+) {
+  return;
+}
 
     const presenceClosed = await closeOnlinePresence(
       'tuxadmin',

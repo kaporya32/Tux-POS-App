@@ -21,25 +21,28 @@ async function loadMonthlyFinanceFromSupabase() {
 
   ensureMonthlyFinance();
 
-  const monthKey =
-    getCurrentMonthKey();
+  const monthKey = getCurrentMonthKey();
 
   try {
 
+    // Load current month's finance values.
     const {
       data,
       error
-    } =
-      await supabaseClient
-        .from('report_finance')
-        .select(
-          'id, month_key, bank, overall_expenses, overall_orders, hurry_app, updated_at'
-        )
-        .eq(
-          'month_key',
-          monthKey
-        )
-        .maybeSingle();
+    } = await supabaseClient
+      .from('report_finance')
+      .select(`
+        id,
+        month_key,
+        bank,
+        overall_expenses,
+        overall_orders,
+        hurry_app,
+        delivery_reset_at,
+        updated_at
+      `)
+      .eq('month_key', monthKey)
+      .maybeSingle();
 
     if (error) {
 
@@ -49,71 +52,65 @@ async function loadMonthlyFinanceFromSupabase() {
       );
 
       reportFinanceLoaded = false;
-
       return false;
 
     }
 
-    if (!data) {
 
-      monthlyFinance = {
+    // Load the latest reset timestamp across ALL months.
+    const {
+      data: resetData,
+      error: resetError
+    } = await supabaseClient
+      .from('report_finance')
+      .select('delivery_reset_at')
+      .not('delivery_reset_at', 'is', null)
+      .order('delivery_reset_at', {
+        ascending: false
+      })
+      .limit(1)
+      .maybeSingle();
 
-        monthKey:
-          monthKey,
+    if (resetError) {
 
-        bank:
-          0,
+      console.error(
+        'TUX POS — Failed to load delivery reset:',
+        resetError
+      );
 
-        overallExpenses:
-          0,
-
-        overallOrders:
-          0,
-
-        hurryApp:
-          0
-
-      };
-
-      reportFinanceLoaded = true;
-
-      return true;
+      reportFinanceLoaded = false;
+      return false;
 
     }
 
+
+    // Keep current monthly finance values.
+    // Preserve the latest reset timestamp across months.
     monthlyFinance = {
 
-      monthKey:
-        data.month_key ||
-        monthKey,
+      monthKey: data?.month_key || monthKey,
 
-      bank:
-        Number(
-          data.bank ||
-          0
-        ),
+      bank: Number(data?.bank || 0),
 
-      overallExpenses:
-        Number(
-          data.overall_expenses ||
-          0
-        ),
+      overallExpenses: Number(
+        data?.overall_expenses || 0
+      ),
 
-      overallOrders:
-        Math.trunc(
-          Number(
-            data.overall_orders ||
-            0
-          )
-        ),
+      overallOrders: Math.trunc(
+        Number(data?.overall_orders || 0)
+      ),
 
-      hurryApp:
-        Number(
-          data.hurry_app ||
-          0
-        )
+      hurryApp: Number(
+        data?.hurry_app || 0
+      ),
+
+      deliveryResetAt:
+        resetData?.delivery_reset_at ||
+        data?.delivery_reset_at ||
+        null
 
     };
+
 
     reportFinanceLoaded = true;
 
@@ -145,59 +142,49 @@ async function saveMonthlyFinanceToSupabase() {
 
   ensureMonthlyFinance();
 
-  const monthKey =
-    getCurrentMonthKey();
+  const monthKey = getCurrentMonthKey();
 
   const financeData = {
 
-    month_key:
-      monthKey,
+    month_key: monthKey,
 
-    bank:
-      Number(
-        monthlyFinance.bank ||
-        0
-      ),
+    bank: Number(
+      monthlyFinance.bank || 0
+    ),
 
-    overall_expenses:
-      Number(
-        monthlyFinance.overallExpenses ||
-        0
-      ),
+    overall_expenses: Number(
+      monthlyFinance.overallExpenses || 0
+    ),
 
-    overall_orders:
-      Math.trunc(
-        Number(
-          monthlyFinance.overallOrders ||
-          0
-        )
-      ),
+    overall_orders: Math.trunc(
+      Number(monthlyFinance.overallOrders || 0)
+    ),
 
-    hurry_app:
-      Number(
-        monthlyFinance.hurryApp ||
-        0
-      ),
+    hurry_app: Number(
+      monthlyFinance.hurryApp || 0
+    ),
 
-    updated_at:
-      new Date().toISOString()
+    // Preserve the reset timestamp when saving finance values.
+    delivery_reset_at:
+      monthlyFinance.deliveryResetAt || null,
+
+    updated_at: new Date().toISOString()
 
   };
+
 
   try {
 
     const {
       error
-    } =
-      await supabaseClient
-        .from('report_finance')
-        .upsert(
-          financeData,
-          {
-            onConflict:
-              'month_key'
-          }
-        );
+    } = await supabaseClient
+      .from('report_finance')
+      .upsert(
+        financeData,
+        {
+          onConflict: 'month_key'
+        }
+      );
 
     if (error) {
 
@@ -215,11 +202,10 @@ async function saveMonthlyFinanceToSupabase() {
 
     }
 
-    monthlyFinance.monthKey =
-      monthKey;
 
-    reportFinanceLoaded =
-      true;
+    monthlyFinance.monthKey = monthKey;
+
+    reportFinanceLoaded = true;
 
     return true;
 
@@ -259,8 +245,7 @@ function subscribeToReportFinanceRealtime() {
 
   }
 
-  reportFinanceRealtimeStarted =
-    true;
+  reportFinanceRealtimeStarted = true;
 
   reportFinanceRealtimeChannel =
     supabaseClient
@@ -309,8 +294,7 @@ async function initializeMonthlyFinance() {
 async function editFinanceValues() {
 
   if (
-    getActiveRole() !==
-    'tuxadmin'
+    getActiveRole() !== 'tuxadmin'
   ) {
 
     alert(
@@ -338,8 +322,7 @@ async function editFinanceValues() {
 function showReportsEditPanel() {
 
   if (
-    getActiveRole() !==
-    'tuxadmin'
+    getActiveRole() !== 'tuxadmin'
   ) {
 
     alert(
@@ -364,25 +347,21 @@ function showReportsEditPanel() {
   ensureMonthlyFinance();
 
   const overlay =
-    document.createElement(
-      'div'
-    );
+    document.createElement('div');
 
-  overlay.id =
-    'tuxReportsEditOverlay';
+  overlay.id = 'tuxReportsEditOverlay';
 
-  overlay.style.cssText =
-    `
-      position:fixed;
-      inset:0;
-      z-index:99999;
-      background:rgba(0,0,0,0.78);
-      display:flex;
-      align-items:center;
-      justify-content:center;
-      padding:15px;
-      box-sizing:border-box;
-    `;
+  overlay.style.cssText = `
+    position:fixed;
+    inset:0;
+    z-index:99999;
+    background:rgba(0,0,0,0.78);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:15px;
+    box-sizing:border-box;
+  `;
 
   overlay.innerHTML = `
 
@@ -451,6 +430,7 @@ function showReportsEditPanel() {
 
       </div>
 
+
       <div
         style="
           background:#181824;
@@ -474,8 +454,7 @@ function showReportsEditPanel() {
         <div
           style="
             display:grid;
-            grid-template-columns:
-              repeat(auto-fit,minmax(150px,1fr));
+            grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
             gap:7px;
           "
         >
@@ -503,6 +482,7 @@ function showReportsEditPanel() {
 
           </label>
 
+
           <label style="font-size:10px;">
             Overall Expenses (LE)
 
@@ -526,6 +506,7 @@ function showReportsEditPanel() {
 
           </label>
 
+
           <label style="font-size:10px;">
             Overall Orders
 
@@ -548,6 +529,7 @@ function showReportsEditPanel() {
             >
 
           </label>
+
 
           <label style="font-size:10px;">
             Hurry App (LE)
@@ -574,6 +556,7 @@ function showReportsEditPanel() {
 
         </div>
 
+
         <button
           type="button"
           onclick="saveAllReportFinanceValues()"
@@ -592,6 +575,7 @@ function showReportsEditPanel() {
 
       </div>
 
+
       <div
         style="
           margin-top:15px;
@@ -604,6 +588,7 @@ function showReportsEditPanel() {
           line-height:1.6;
         "
       >
+
         Orders and Expenses remain viewable on the Reports page
         but cannot be edited from this panel.
 
@@ -616,15 +601,14 @@ function showReportsEditPanel() {
         <br><br>
 
         Profit = Bank − Overall Expenses.
+
       </div>
 
     </div>
 
   `;
 
-  document.body.appendChild(
-    overlay
-  );
+  document.body.appendChild(overlay);
 
 }
 
@@ -653,32 +637,17 @@ function closeReportsEditPanel() {
    ESCAPE HTML
    ========================================================= */
 
-function escapeAttributePw(
-  value
-) {
+function escapeAttributePw(value) {
 
   return String(
-    value === null ||
-    value === undefined
+    value === null || value === undefined
       ? ''
       : value
   )
-    .replace(
-      /&/g,
-      '&amp;'
-    )
-    .replace(
-      /"/g,
-      '&quot;'
-    )
-    .replace(
-      /</g,
-      '&lt;'
-    )
-    .replace(
-      />/g,
-      '&gt;'
-    );
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
 
 }
 
@@ -690,8 +659,7 @@ function escapeAttributePw(
 async function saveAllReportFinanceValues() {
 
   if (
-    getActiveRole() !==
-    'tuxadmin'
+    getActiveRole() !== 'tuxadmin'
   ) {
 
     alert(
@@ -722,6 +690,7 @@ async function saveAllReportFinanceValues() {
       'report-finance-hurry'
     );
 
+
   if (
     !bankInput ||
     !expensesInput ||
@@ -733,25 +702,15 @@ async function saveAllReportFinanceValues() {
 
   }
 
-  const bank =
-    Number(
-      bankInput.value
-    );
 
-  const expenses =
-    Number(
-      expensesInput.value
-    );
+  const bank = Number(bankInput.value);
 
-  const orders =
-    Number(
-      ordersInput.value
-    );
+  const expenses = Number(expensesInput.value);
 
-  const hurry =
-    Number(
-      hurryInput.value
-    );
+  const orders = Number(ordersInput.value);
+
+  const hurry = Number(hurryInput.value);
+
 
   if (
     !Number.isFinite(bank) ||
@@ -773,19 +732,17 @@ async function saveAllReportFinanceValues() {
 
   }
 
+
   ensureMonthlyFinance();
 
-  monthlyFinance.bank =
-    bank;
+  monthlyFinance.bank = bank;
 
-  monthlyFinance.overallExpenses =
-    expenses;
+  monthlyFinance.overallExpenses = expenses;
 
-  monthlyFinance.overallOrders =
-    orders;
+  monthlyFinance.overallOrders = orders;
 
-  monthlyFinance.hurryApp =
-    hurry;
+  monthlyFinance.hurryApp = hurry;
+
 
   const saved =
     await saveMonthlyFinanceToSupabase();
@@ -795,6 +752,7 @@ async function saveAllReportFinanceValues() {
     return;
 
   }
+
 
   renderSalesReport();
 
@@ -814,60 +772,107 @@ async function saveAllReportFinanceValues() {
 async function resetFinanceValues() {
 
   if (
-    getActiveRole() !==
-    'tuxadmin'
+    getActiveRole() !== 'tuxadmin'
   ) {
 
     alert(
-      'Only Tux Admin can reset these values.'
+      'Only TUX Admin can reset finance values.'
     );
 
     return;
 
   }
 
-  if (
-    !confirm(
-      'Reset Bank, Overall Expenses, Overall Orders and Hurry App to ZERO?\n\nSaved Shift History will NOT be deleted.'
-    )
-  ) {
 
-    return;
-
-  }
-
-  monthlyFinance = {
-
-    monthKey:
-      getCurrentMonthKey(),
-
-    bank:
-      0,
-
-    overallExpenses:
-      0,
-
-    overallOrders:
-      0,
-
-    hurryApp:
-      0
-
-  };
-
-  const saved =
-    await saveMonthlyFinanceToSupabase();
-
-  if (!saved) {
-
-    return;
-
-  }
-
-  renderSalesReport();
-
-  alert(
-    'Bank, Overall Expenses, Overall Orders and Hurry App were reset to zero and saved to Supabase.'
+  const confirmed = confirm(
+    'Reset Bank, Overall Expenses, Overall Orders, Hurry App, Overall Delivery and Canceled Orders to ZERO?\n\nDelivery Today will NOT be changed.\nSaved Shift History will NOT be deleted.'
   );
+
+  if (!confirmed) return;
+
+
+  try {
+
+    // Reload the latest saved values before resetting.
+    // This also retrieves the latest reset timestamp.
+    const loaded =
+      await loadMonthlyFinanceFromSupabase();
+
+    if (!loaded) {
+
+      alert(
+        'Could not load finance values. Reset cancelled.'
+      );
+
+      return;
+
+    }
+
+
+    ensureMonthlyFinance();
+
+
+    // Reset finance totals.
+    monthlyFinance.bank = 0;
+
+    monthlyFinance.overallExpenses = 0;
+
+    monthlyFinance.overallOrders = 0;
+
+    monthlyFinance.hurryApp = 0;
+
+
+    // Reset historical delivery and cancellation totals.
+    // This timestamp is used by renderSalesReport().
+    monthlyFinance.deliveryResetAt =
+      new Date().toISOString();
+
+
+    // Save everything to Supabase.
+    const saved =
+      await saveMonthlyFinanceToSupabase();
+
+    if (!saved) {
+
+      alert(
+        'Reset failed. Finance values were not saved.'
+      );
+
+      return;
+
+    }
+
+
+    // Reload saved values to confirm the reset timestamp.
+    await loadMonthlyFinanceFromSupabase();
+
+
+    // Refresh reports.
+    // Delivery Today is not modified here.
+    renderSalesReport();
+
+
+    alert(
+      'Reset completed successfully.\n\n' +
+      'Finance values reset.\n' +
+      'Overall Delivery reset.\n' +
+      'Canceled Orders reset.\n\n' +
+      'Delivery Today was not changed.'
+    );
+
+  }
+
+  catch (error) {
+
+    console.error(
+      'TUX POS — Reset Finance Error:',
+      error
+    );
+
+    alert(
+      'Reset failed. Check the console.'
+    );
+
+  }
 
 }

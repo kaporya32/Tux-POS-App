@@ -1061,19 +1061,17 @@ async function resetAdminReports() {
 
   }
 
-
-  const confirmed =
-    confirm(
-      '⚠️ RESET ADMIN REPORTS\n\n' +
-      'This will reset ALL Admin Reports for the current month:\n\n' +
-      '• Admin Cash → 0\n' +
-      '• Admin InstaPay → 0\n' +
-      '• Admin Daily Net Sales → 0\n' +
-      '• Admin Bank → 0\n' +
-      '• Admin Profit → 0\n\n' +
-      'This action cannot be undone.\n\n' +
-      'Are you sure you want to continue?'
-    );
+const confirmed = await tuxConfirm(
+  '⚠️ RESET ADMIN REPORTS\n\n' +
+  'This will reset ALL Admin Reports for the current month:\n\n' +
+  '• Admin Cash → 0\n' +
+  '• Admin InstaPay → 0\n' +
+  '• Admin Daily Net Sales → 0\n' +
+  '• Admin Bank → 0\n' +
+  '• Admin Profit → 0\n\n' +
+  'This action cannot be undone.\n\n' +
+  'Are you sure you want to continue?'
+);
 
 
   if (!confirmed) {
@@ -1186,205 +1184,205 @@ async function resetAdminReports() {
    ========================================================= */
 
 async function updateAdminReportsAtEndShift(options = {}) {
-try {
-/* =======================================================
-1. GET THE CLOSED SHIFT DETAILS
-======================================================= */
 
-const shiftId = String(
-  options.shiftId ||
-  currentShift?.supabaseId ||
-  currentShift?.id ||
-  ''
-).trim();
+  try {
 
-const businessDate = String(
-  options.businessDate ||
-  currentShift?.businessDate ||
-  currentShift?.business_date ||
-  ''
-).trim();
+    /* =======================================================
+       1. GET CLOSED SHIFT DETAILS
+       ======================================================= */
 
-if (!shiftId) {
-  throw new Error(
-    'Cannot update Admin Reports: the shift ID is missing.'
-  );
-}
+    const shiftId = String(
+      options.shiftId ||
+      currentShift?.supabaseId ||
+      currentShift?.id ||
+      ''
+    ).trim();
 
-if (!/^\d{4}-\d{2}-\d{2}$/.test(businessDate)) {
-  throw new Error(
-    'Cannot update Admin Reports: the business date is invalid.'
-  );
-}
+    const businessDate = String(
+      options.businessDate ||
+      currentShift?.businessDate ||
+      currentShift?.business_date ||
+      ''
+    ).trim();
 
-const [year, month, day] = businessDate.split('-').map(Number);
+    if (!shiftId) {
+      throw new Error(
+        'Cannot update Admin Reports: shift ID is missing.'
+      );
+    }
 
-const parsedDate = new Date(
-  Date.UTC(year, month - 1, day)
-);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(businessDate)) {
+      throw new Error(
+        'Cannot update Admin Reports: business date is invalid.'
+      );
+    }
 
-if (
-  parsedDate.getUTCFullYear() !== year ||
-  parsedDate.getUTCMonth() !== month - 1 ||
-  parsedDate.getUTCDate() !== day
-) {
-  throw new Error(
-    'Cannot update Admin Reports: the business date is invalid.'
-  );
-}
+    const [year, month, day] = businessDate
+      .split('-')
+      .map(Number);
 
-const monthKey =
-  `${year}-${String(month).padStart(2, '0')}`;
+    const parsedDate = new Date(
+      Date.UTC(year, month - 1, day)
+    );
 
-/* =======================================================
-   2. ENSURE FINANCE OBJECTS EXIST
-   ======================================================= */
+    if (
+      parsedDate.getUTCFullYear() !== year ||
+      parsedDate.getUTCMonth() !== month - 1 ||
+      parsedDate.getUTCDate() !== day
+    ) {
+      throw new Error(
+        'Cannot update Admin Reports: business date is invalid.'
+      );
+    }
 
-ensureAdminReportFinance();
-ensureMonthlyFinance();
+    const monthKey =
+      `${year}-${String(month).padStart(2, '0')}`;
 
-/* =======================================================
-   3. CAPTURE DAILY VALUES
-   ======================================================= */
 
-const cashAdded = Number(
-  adminReportFinance.cash || 0
-);
+    /* =======================================================
+       2. ENSURE FINANCE OBJECTS EXIST
+       ======================================================= */
 
-const instaPayAdded = Number(
-  adminReportFinance.instaPay || 0
-);
+    ensureAdminReportFinance();
+    ensureMonthlyFinance();
 
-if (
-  !Number.isFinite(cashAdded) ||
-  !Number.isFinite(instaPayAdded) ||
-  cashAdded < 0 ||
-  instaPayAdded < 0
-) {
-  throw new Error(
-    'Admin Reports contains invalid Cash or InstaPay values.'
-  );
-}
 
-/* =======================================================
-   4. APPLY THE IDEMPOTENT SUPABASE TRANSACTION
-   ======================================================= */
+    /* =======================================================
+       3. APPLY DATABASE TRANSACTION
 
-const { data, error } = await supabaseClient.rpc(
-  'apply_shift_admin_reports_once',
-  {
-    p_shift_id: shiftId,
-    p_month_key: monthKey,
-    p_cash_added: cashAdded,
-    p_instapay_added: instaPayAdded
+       The database reads the amounts from the saved
+       shift snapshot. No financial amounts are sent here.
+       ======================================================= */
+
+    const {
+      data,
+      error
+    } = await supabaseClient.rpc(
+      'apply_shift_admin_reports_once',
+      {
+        p_shift_id: shiftId
+      }
+    );
+
+    if (error) {
+
+      console.error(
+        'TUX POS — Admin Reports RPC failed:',
+        error
+      );
+
+      throw error;
+
+    }
+
+    if (!data || data.success !== true) {
+
+      throw new Error(
+        data?.message ||
+        'Admin Reports transaction returned an unexpected result.'
+      );
+
+    }
+
+
+    /* =======================================================
+       4. RELOAD SAVED FINANCE ROW
+       ======================================================= */
+
+    const {
+      data: financeRow,
+      error: financeLoadError
+    } = await supabaseClient
+      .from('report_finance')
+      .select(`
+        admin_cash,
+        admin_instapay,
+        admin_daily_net_sales,
+        admin_bank,
+        admin_profit
+      `)
+      .eq('month_key', monthKey)
+      .maybeSingle();
+
+    if (financeLoadError) {
+
+      console.error(
+        'TUX POS — Admin Reports finance reload failed:',
+        financeLoadError
+      );
+
+      throw financeLoadError;
+
+    }
+
+    if (!financeRow) {
+
+      throw new Error(
+        `Admin Reports finance row for ${monthKey} was not found.`
+      );
+
+    }
+
+
+    /* =======================================================
+       5. SYNCHRONIZE LOCAL VALUES
+       ======================================================= */
+
+    adminReportFinance.cash =
+      Number(financeRow.admin_cash || 0);
+
+    adminReportFinance.instaPay =
+      Number(financeRow.admin_instapay || 0);
+
+    adminReportFinance.dailyNetSales =
+      Number(financeRow.admin_daily_net_sales || 0);
+
+    adminReportFinance.bank =
+      Number(financeRow.admin_bank || 0);
+
+    adminReportFinance.profit =
+      Number(financeRow.admin_profit || 0);
+
+
+    /* =======================================================
+       6. REFRESH UI
+       ======================================================= */
+
+    if (typeof renderAdminReports === 'function') {
+      renderAdminReports();
+    }
+
+    if (typeof renderSalesReport === 'function') {
+      renderSalesReport();
+    }
+
+
+    console.log(
+      'TUX POS — Admin Reports processed:',
+      {
+        shiftId,
+        monthKey,
+        alreadyProcessed:
+          data.already_processed === true,
+        bank: adminReportFinance.bank,
+        profit: adminReportFinance.profit
+      }
+    );
+
+    return true;
+
+
+  } catch (error) {
+
+    console.error(
+      'TUX POS — Admin Reports processing failed:',
+      error
+    );
+
+    return false;
+
   }
-);
 
-if (error) {
-  console.error(
-    'TUX POS — Admin Reports RPC failed:',
-    error
-  );
-
-  throw error;
-}
-
-if (!data || data.success !== true) {
-  throw new Error(
-    'The Admin Reports transaction returned an unexpected result.'
-  );
-}
-
-/* =======================================================
-   5. RELOAD THE SAVED FINANCE ROW
-   ======================================================= */
-
-const {
-  data: financeRow,
-  error: financeLoadError
-} = await supabaseClient
-  .from('report_finance')
-  .select(`
-    admin_cash,
-    admin_instapay,
-    admin_daily_net_sales,
-    admin_bank,
-    admin_profit
-  `)
-  .eq('month_key', monthKey)
-  .maybeSingle();
-
-if (financeLoadError) {
-  console.error(
-    'TUX POS — Admin Reports finance reload failed:',
-    financeLoadError
-  );
-
-  throw financeLoadError;
-}
-
-if (!financeRow) {
-  throw new Error(
-    `The Admin Reports finance row for ${monthKey} was not found.`
-  );
-}
-
-/* =======================================================
-   6. SYNCHRONIZE LOCAL VALUES
-   ======================================================= */
-
-adminReportFinance.cash =
-  Number(financeRow.admin_cash || 0);
-
-adminReportFinance.instaPay =
-  Number(financeRow.admin_instapay || 0);
-
-adminReportFinance.dailyNetSales =
-  Number(financeRow.admin_daily_net_sales || 0);
-
-adminReportFinance.bank =
-  Number(financeRow.admin_bank || 0);
-
-adminReportFinance.profit =
-  Number(financeRow.admin_profit || 0);
-
-/* =======================================================
-   7. REFRESH THE UI
-   ======================================================= */
-
-if (typeof renderAdminReports === 'function') {
-  renderAdminReports();
-}
-
-if (typeof renderSalesReport === 'function') {
-  renderSalesReport();
-}
-
-console.log(
-  'TUX POS — Admin Reports processed:',
-  {
-    shiftId,
-    monthKey,
-    alreadyProcessed: data.already_processed === true,
-    bank: adminReportFinance.bank,
-    profit: adminReportFinance.profit
-  }
-);
-
-return true;
-
-
-} catch (error) {
-console.error(
-'TUX POS — Admin Reports processing failed:',
-error
-);
-
-
-return false;
-
-
-}
 }
 
 

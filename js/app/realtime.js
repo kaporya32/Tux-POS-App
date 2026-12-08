@@ -1,0 +1,193 @@
+/* =========================================================
+   TUX POS — REALTIME UI UPDATES
+   ========================================================= */
+
+
+/* =========================================================
+   WORKERS REALTIME UI UPDATE
+   ========================================================= */
+
+window.addEventListener(
+  'tux-workers-updated',
+  function (event) {
+
+    console.log(
+      'TUX POS — Workers UI updated from realtime:',
+      event.detail
+    );
+
+    if (
+      typeof renderWorkersView === 'function'
+    ) {
+      renderWorkersView();
+    }
+
+    if (
+      typeof updateStaffUI === 'function'
+    ) {
+      updateStaffUI();
+    }
+
+  }
+);
+
+
+/* =========================================================
+   ATTENDANCE REALTIME UI UPDATE
+   ========================================================= */
+
+window.addEventListener(
+  'tux-attendance-updated',
+  function () {
+
+    console.log(
+      'TUX POS — Attendance UI updated from realtime.'
+    );
+
+    if (
+      typeof renderWorkersView === 'function'
+    ) {
+      renderWorkersView();
+    }
+
+    if (
+      typeof renderSelectedWorker === 'function'
+    ) {
+      renderSelectedWorker();
+    }
+
+    if (
+      typeof updateStaffUI === 'function'
+    ) {
+      updateStaffUI();
+    }
+
+  }
+);
+
+
+/* =========================================================
+   SHIFTS REALTIME UI UPDATE
+   ========================================================= */
+
+window.addEventListener(
+  'tux-shifts-updated',
+  function () {
+
+    console.log(
+      'TUX POS — Shifts UI updated from realtime.'
+    );
+
+    if (
+      typeof updateShiftUI === 'function'
+    ) {
+      updateShiftUI();
+    }
+
+    if (
+      typeof renderShiftHistory === 'function'
+    ) {
+      renderShiftHistory();
+    }
+
+    if (
+      typeof updateStaffUI === 'function'
+    ) {
+      updateStaffUI();
+    }
+
+  }
+);
+
+
+/* =========================================================
+   STOCK REALTIME UI UPDATE
+   ========================================================= */
+
+window.addEventListener(
+  'tux-stock-realtime-updated',
+  function () {
+
+    console.log(
+      'TUX POS — Stock UI updated from realtime.'
+    );
+
+    if (
+      typeof renderStockView === 'function'
+    ) {
+      renderStockView();
+    }
+
+    if (
+      typeof renderStockSettings === 'function'
+    ) {
+      renderStockSettings();
+    }
+
+    if (
+      typeof populateRecipeItemSelect === 'function'
+    ) {
+      populateRecipeItemSelect();
+    }
+
+    if (
+      typeof renderHawalkView === 'function'
+    ) {
+
+      const hawalkView =
+        document.getElementById(
+          'hawalk-view'
+        );
+
+      if (
+        hawalkView &&
+        hawalkView.classList.contains(
+          'active'
+        )
+      ) {
+        renderHawalkView();
+      }
+
+    }
+
+  }
+);
+
+
+/* =========================================================
+   HAWALK REALTIME UI UPDATE
+   ========================================================= */
+
+window.addEventListener(
+  'tux-hawalk-updated',
+  function () {
+
+    console.log(
+      'TUX POS — Hawalk UI updated from realtime.'
+    );
+
+    if (
+      typeof renderHawalkView === 'function'
+    ) {
+
+      const hawalkView =
+        document.getElementById(
+          'hawalk-view'
+        );
+
+      if (
+        hawalkView &&
+        hawalkView.classList.contains(
+          'active'
+        )
+      ) {
+        renderHawalkView();
+      }
+
+    }
+
+  }
+);
+
+
+console.log('TUX POS — Realtime UI module loaded.');

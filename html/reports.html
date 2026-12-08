@@ -117,35 +117,35 @@
 
 
 
-<!-- DELIVERY & CANCELED ORDERS -->
+    <!-- DELIVERY & CANCELED ORDERS -->
 
-<div class="stats-grid" style="
+    <div class="stats-grid" style="
       grid-template-columns: repeat(3, 1fr);
       margin-bottom: 5px;
     ">
 
-  <div class="stat-card" style="border-color: #3498db;">
-    <h4>Delivery Today</h4>
-    <span id="repDailyDelivery" style="color: #3498db;">
-      0.00 LE
-    </span>
-  </div>
+      <div class="stat-card" style="border-color: #3498db;">
+        <h4>Delivery Today</h4>
+        <span id="repDailyDelivery" style="color: #3498db;">
+          0.00 LE
+        </span>
+      </div>
 
-  <div class="stat-card" style="border-color: #27ae60;">
-    <h4>Overall Delivery</h4>
-    <span id="repOverallDelivery" style="color: #2ecc71;">
-      0.00 LE
-    </span>
-  </div>
+      <div class="stat-card" style="border-color: #27ae60;">
+        <h4>Overall Delivery</h4>
+        <span id="repOverallDelivery" style="color: #2ecc71;">
+          0.00 LE
+        </span>
+      </div>
 
-  <div class="stat-card" style="border-color: #e74c3c;">
-    <h4>Canceled Orders</h4>
-    <span id="repCancelledOrders" style="color: #e74c3c;">
-      0
-    </span>
-  </div>
+      <div class="stat-card" style="border-color: #e74c3c;">
+        <h4>Canceled Orders</h4>
+        <span id="repCancelledOrders" style="color: #e74c3c;">
+          0
+        </span>
+      </div>
 
-</div>
+    </div>
 
 
     <div class="stats-grid" style="grid-template-columns: repeat(2, 1fr); margin-bottom: 5px;">
@@ -422,14 +422,14 @@
     </div>
 
 
-
-    <button
-  id="deleteSelectedShiftBtn"
-  class="btn-save"
-  onclick="deleteSelectedShift()"
-  style="
+    <div style="display: flex; 
+        justify-content:flex-end;
+          align-items:center;
+          margin-top:8px;
+          margin-bottom:4px;">
+      <button id="deleteSelectedShiftBtn" class="btn-save" onclick="deleteSelectedShift()" style="
     display: none;
-    width: 100%;
+    width:250px;
     margin: 8px 0;
     padding: 9px 14px;
     background: linear-gradient(135deg, #c0392b, #922b21);
@@ -441,13 +441,14 @@
     letter-spacing: 0.3px;
     cursor: pointer;
     transition: background 0.2s ease, transform 0.2s ease;
-  "
-  onmouseover="this.style.background='#e74c3c'; this.style.transform='translateY(-1px)'"
-  onmouseout="this.style.background='linear-gradient(135deg, #c0392b, #922b21)'; this.style.transform='translateY(0)'"
->
-  🗑️ &nbsp; Delete Selected Shift
-</button>
-  
+  " onmouseover="this.style.background='#e74c3c'; this.style.transform='translateY(-1px)'"
+        onmouseout="this.style.background='linear-gradient(135deg, #c0392b, #922b21)'; this.style.transform='translateY(0)'">
+        🗑️ &nbsp; Delete Selected Shift
+      </button>
+
+    </div>
+
+
 
     <!-- SHIFT HISTORY -->
 
@@ -469,10 +470,7 @@
             align-items:center;
           ">
 
-       <button
-  id="shiftHistoryResetBtn"
-  class="btn-save"
-  style="
+        <button id="shiftHistoryResetBtn" class="btn-save" style="
     display:none;
     padding:4px 8px;
     font-size:9px;
@@ -481,11 +479,9 @@
     border:none;
     border-radius:4px;
     cursor:pointer;
-  "
-  onclick="resetShiftHistory()"
->
-  🗑 Delete All Shift Reports
-</button>>
+  " onclick="resetShiftHistory()">
+          🗑 Delete All Shift Reports
+        </button>>
 
         <select id="shiftHistorySelect" onchange="showShiftHistory(this.value)" style="
               padding:4px;

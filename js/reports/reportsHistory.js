@@ -201,6 +201,18 @@ async function resetShiftHistory() {
     ) {
 
       await refreshReportsFromSupabase();
+      if (
+  typeof reportExpensesLoadSucceeded === 'undefined' ||
+  reportExpensesLoadSucceeded !== true
+) {
+
+  throw new Error(
+    'Could not verify expenses from Supabase. ' +
+    'The shift was NOT closed. ' +
+    'Please check the database connection and try again.'
+  );
+
+}
 
     } else if (
       typeof loadReportsFromSupabase === 'function'

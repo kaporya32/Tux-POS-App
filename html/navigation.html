@@ -11,133 +11,108 @@
         <span>TUX</span>
     </div>
 
-    <!-- NAVIGATION TABS -->
-    <div class="nav-tabs">
+    <!-- MOBILE MENU BUTTON -->
+    <button
+        type="button"
+        class="mobile-nav-toggle"
+        id="mobileNavToggle"
+        onclick="toggleMobileNav()"
+        aria-label="Toggle navigation menu"
+        aria-expanded="false">
+        <span></span>
+        <span></span>
+        <span></span>
+    </button>
 
-        <button
-            class="nav-btn active"
-            id="navCashier"
+    <!-- NAVIGATION TABS -->
+    <div class="nav-tabs" id="mainNavTabs">
+
+        <button class="nav-btn active" id="navCashier"
             onclick="switchView('cashier', this)">
             Cashier
         </button>
 
-        <button
-            class="nav-btn"
-            id="navBoard"
+        <button class="nav-btn" id="navBoard"
             onclick="switchView('board', this)">
             Kitchen Board
         </button>
 
-        <button
-            class="nav-btn"
-            id="navExpenses"
+        <button class="nav-btn" id="navExpenses"
             onclick="switchView('expenses', this)"
             style="background:#c0392b;color:white;">
             Expenses &amp; Purchases
         </button>
 
-        <button
-            class="nav-btn"
-            id="navSales"
+        <button class="nav-btn" id="navSales"
             onclick="switchView('sales', this)">
             Reports
         </button>
 
-        <button
-            class="nav-btn"
-            id="navStock"
+        <button class="nav-btn" id="navStock"
             onclick="switchView('stock', this)">
             Stock
         </button>
 
-        <button
-            class="nav-btn"
-            id="navHawalk"
+        <button class="nav-btn" id="navHawalk"
             onclick="switchView('hawalk', this)"
             style="background:#8e44ad;color:white;">
             Hawalk
         </button>
 
-        <button
-            class="nav-btn"
-            id="navWorkers"
+        <button class="nav-btn" id="navWorkers"
             onclick="switchView('workers', this)"
             style="background:#8e44ad;color:white;">
             Workers
         </button>
 
+        <!-- ONLINE USERS -->
+        <div id="navOnlineUsers" style="
+            display:flex;
+            align-items:center;
+            gap:6px;
+            padding:0 10px;
+            color:#2ecc71;
+            font-size:11px;
+            font-weight:600;
+            white-space:nowrap;
+        ">
+            <span style="color:#2ecc71;">● Online:</span>
 
-        <!-- =================================================
-             SHARED ONLINE USERS
-             TUX ADMIN + ADMINS + WORKERS
-             ================================================= -->
-
-        <div
-            id="navOnlineUsers"
-            style="
-                display:flex;
-                align-items:center;
-                gap:6px;
-                padding:0 10px;
-                color:#2ecc71;
+            <span id="navOnlineUsersList" style="
+                color:#f1f1f1;
                 font-size:11px;
                 font-weight:600;
-                white-space:nowrap;
-            "
-        >
-
-            <span style="color:#2ecc71;">
-                ● Online:
-            </span>
-
-            <span
-                id="navOnlineUsersList"
-                style="
-                    color:#f1f1f1;
-                    font-size:11px;
-                    font-weight:600;
-                "
-            >
+            ">
                 Loading...
             </span>
-
         </div>
 
-
-        <button
-            class="nav-btn"
-            id="navGamiya"
+        <button class="nav-btn" id="navGamiya"
             onclick="switchView('gamiya', this)"
             style="background:#16a085;color:white;">
             Gam3ya
         </button>
 
-        <button
-            class="nav-btn"
-            id="navSettings"
+        <button class="nav-btn" id="navSettings"
             onclick="switchView('settings', this)"
             style="background:#2c3e50;color:#f1c40f;">
             Settings
         </button>
 
-<button
-  type="button"
-  id="tuxThemeToggle"
-  class="nav-btn"
-  onclick="toggleTuxTheme()"
-  title="Switch between light and dark mode"
->
-  ☀️ Light Mode
-</button>
-        <!-- =================================================
-             SHIFT CONTROLS
-             ================================================= -->
+        <!-- THEME -->
+        <button
+            type="button"
+            id="tuxThemeToggle"
+            class="nav-btn"
+            onclick="toggleTuxTheme()"
+            title="Switch between light and dark mode">
+            ☀️ Light Mode
+        </button>
 
+        <!-- SHIFT CONTROLS -->
         <div class="shift-controls">
 
-            <span
-                class="shift-status"
-                id="shiftStatus">
+            <span class="shift-status" id="shiftStatus">
                 Shift Not Started
             </span>
 
@@ -157,16 +132,10 @@
 
         </div>
 
-
-        <!-- =================================================
-             STAFF LOGIN / LOGOUT
-             ================================================= -->
-
+        <!-- STAFF LOGIN / LOGOUT -->
         <div class="staff-login-box">
 
-            <span
-                class="staff-status"
-                id="staffStatus">
+            <span class="staff-status" id="staffStatus">
                 Not Logged In
             </span>
 
@@ -188,14 +157,8 @@
 
     </div>
 
-
-    <!-- =====================================================
-         LIVE CLOCK
-         ===================================================== -->
-
-    <div
-        class="nav-clock"
-        id="liveClock">
+    <!-- LIVE CLOCK -->
+    <div class="nav-clock" id="liveClock">
         25 Sep 2026
     </div>
 

@@ -306,299 +306,306 @@ function stopOrdersRealtime() {
    ========================================================= */
 
 
+
 async function saveOrderToSupabase(orderData) {
 
-  /*
-   * =======================================================
-   * ADMIN READ-ONLY PROTECTION
-   * =======================================================
-   *
-   * Admin can view orders but cannot create them.
-   *
-   * Worker and Tux Admin continue normally.
-   * =======================================================
-   */
-
-  if (
-    blockTuxPosAdminOrderMutation(
-      'create orders'
-    )
-  ) {
-
-    return null;
-
-  }
-
-
-  try {
-
-    if (!orderData) {
-
-      console.error(
-        'TUX POS — Cannot save empty order.'
-      );
-
-      return null;
-
-    }
-
+    /*
+     * =======================================================
+     * ADMIN READ-ONLY PROTECTION
+     * =======================================================
+     */
 
     if (
-      !currentShift ||
-      !currentShift.supabaseId
+        blockTuxPosAdminOrderMutation(
+            'create orders'
+        )
     ) {
-
-      alert(
-        'There is no active Supabase shift. Please start the shift first.'
-      );
-
-      return null;
-
+        return null;
     }
 
 
-    /* =====================================================
-       INSERT ORDER HEADER
-       ===================================================== */
+    try {
 
-    
-const orderPayload = {
-    order_number: orderData.orderNum,
-    shift_id: currentShift.supabaseId,
-    staff_id: orderData.staffId || null,
-    staff_name: orderData.staffName || null,
+        if (!orderData) {
 
-    subtotal: Number(orderData.subtotal || 0),
-    delivery_fee: Number(orderData.deliveryFee || 0),
-    total: Number(orderData.total || 0),
+            console.error(
+                'TUX POS — Cannot save empty order.'
+            );
 
-    cash_paid: Number(orderData.cashPaid || 0),
-    insta_paid: Number(orderData.instaPaid || 0),
-    visa_paid: Number(orderData.visaPaid || 0),
-    discount: Number(orderData.discount || 0),
+            return null;
 
-    status: orderData.status || 'preparing',
-    note: orderData.note || ''
-};
+        }
 
 
+        if (
+            !currentShift ||
+            !currentShift.supabaseId
+        ) {
+
+            alert(
+                'There is no active Supabase shift. Please start the shift first.'
+            );
+
+            return null;
+
+        }
 
 
-    const {
-      data: order,
-      error: orderError
-    } =
-      await supabaseClient
-        .from('orders')
-        .insert(orderPayload)
-        .select('*')
-        .single();
+        /* =====================================================
+           PREPARE MULTIPLE ORDER NOTES
+           ===================================================== */
+
+        const orderNotes = Array.isArray(currentOrderNotes)
+            ? currentOrderNotes
+            : String(orderData.note || '').split(/\r?\n/);
+
+        const savedNotes = orderNotes
+            .map(function (note) {
+                return String(note).trim();
+            })
+            .filter(Boolean);
+
+        const combinedOrderNote =
+            savedNotes.join('\n');
 
 
-    if (orderError) {
+        /* =====================================================
+           INSERT ORDER HEADER
+           ===================================================== */
 
-      console.error(
-        'TUX POS — Failed to save order:',
-        orderError
-      );
+        const orderPayload = {
 
-      alert(
-        'Could not save the order to Supabase.\n\n' +
-        orderError.message
-      );
+            order_number: orderData.orderNum,
 
-      return null;
+            shift_id: currentShift.supabaseId,
 
-    }
+            staff_id: orderData.staffId || null,
 
+            staff_name: orderData.staffName || null,
 
-    /* =====================================================
-       PREPARE ORDER ITEMS
-       ===================================================== */
+            subtotal: Number(orderData.subtotal || 0),
 
-    const items =
-      Array.isArray(orderData.items)
-        ? orderData.items
-        : [];
+            delivery_fee: Number(orderData.deliveryFee || 0),
 
+            total: Number(orderData.total || 0),
 
-    const orderItems =
-      items.map(function (item) {
+            cash_paid: Number(orderData.cashPaid || 0),
 
-        let menuItemId = null;
+            insta_paid: Number(orderData.instaPaid || 0),
 
+            visa_paid: Number(orderData.visaPaid || 0),
 
-        /*
-         * Find the corresponding
-         * Supabase menu item by name.
-         */
+            discount: Number(orderData.discount || 0),
 
-        Object.keys(menuItems || {}).some(
-          function (category) {
+            status: orderData.status || 'preparing',
 
-            const categoryItems =
-              menuItems[category];
-
-
-            if (!Array.isArray(categoryItems)) {
-
-              return false;
-
-            }
-
-
-            const found =
-              categoryItems.find(
-                function (menuItem) {
-
-                  return (
-                    String(menuItem.name)
-                      .trim()
-                      .toLowerCase() ===
-                    String(item.name)
-                      .trim()
-                      .toLowerCase()
-                  );
-
-                }
-              );
-
-
-            if (found) {
-
-              menuItemId =
-                found.id || null;
-
-              return true;
-
-            }
-
-
-            return false;
-
-          }
-        );
-
-
-        return {
-
-          order_id:
-            order.id,
-
-          menu_item_id:
-            menuItemId,
-
-          name:
-            item.name,
-
-          price:
-            Number(item.price || 0),
-
-          quantity:
-            Number(item.qty || 1),
-
-          extras:
-            Array.isArray(item.extras)
-              ? item.extras
-              : []
+            note: combinedOrderNote
 
         };
 
-      });
+
+        const {
+            data: order,
+            error: orderError
+        } =
+            await supabaseClient
+                .from('orders')
+                .insert(orderPayload)
+                .select('*')
+                .single();
 
 
-    /* =====================================================
-       INSERT ORDER ITEMS
-       ===================================================== */
+        if (orderError) {
 
-    if (
-      orderItems.length > 0
-    ) {
+            console.error(
+                'TUX POS — Failed to save order:',
+                orderError
+            );
 
-      const {
-        data: savedItems,
-        error: itemsError
-      } =
-        await supabaseClient
-          .from('order_items')
-          .insert(orderItems)
-          .select('*');
+            alert(
+                'Could not save the order to Supabase.\n\n' +
+                orderError.message
+            );
+
+            return null;
+
+        }
 
 
-      if (itemsError) {
+        /* =====================================================
+           PREPARE ORDER ITEMS
+           ===================================================== */
 
-        console.error(
-          'TUX POS — Failed to save order items:',
-          itemsError
+        const items =
+            Array.isArray(orderData.items)
+                ? orderData.items
+                : [];
+
+
+        const orderItems =
+            items.map(function (item) {
+
+                let menuItemId = null;
+
+
+                /*
+                 * Find the corresponding
+                 * Supabase menu item by name.
+                 */
+
+                Object.keys(menuItems || {}).some(
+                    function (category) {
+
+                        const categoryItems =
+                            menuItems[category];
+
+
+                        if (!Array.isArray(categoryItems)) {
+                            return false;
+                        }
+
+
+                        const found =
+                            categoryItems.find(
+                                function (menuItem) {
+
+                                    return (
+                                        String(menuItem.name)
+                                            .trim()
+                                            .toLowerCase() ===
+                                        String(item.name)
+                                            .trim()
+                                            .toLowerCase()
+                                    );
+
+                                }
+                            );
+
+
+                        if (found) {
+
+                            menuItemId =
+                                found.id || null;
+
+                            return true;
+
+                        }
+
+
+                        return false;
+
+                    }
+                );
+
+
+                return {
+
+                    order_id: order.id,
+
+                    menu_item_id: menuItemId,
+
+                    name: item.name,
+
+                    price: Number(item.price || 0),
+
+                    quantity: Number(item.qty || 1),
+
+                    extras: Array.isArray(item.extras)
+                        ? item.extras
+                        : []
+
+                };
+
+            });
+
+
+        /* =====================================================
+           INSERT ORDER ITEMS
+           ===================================================== */
+
+        if (orderItems.length > 0) {
+
+            const {
+                data: savedItems,
+                error: itemsError
+            } =
+                await supabaseClient
+                    .from('order_items')
+                    .insert(orderItems)
+                    .select('*');
+
+
+            if (itemsError) {
+
+                console.error(
+                    'TUX POS — Failed to save order items:',
+                    itemsError
+                );
+
+
+                /*
+                 * Delete the order header so we do not
+                 * leave an incomplete order in Supabase.
+                 */
+
+                await supabaseClient
+                    .from('orders')
+                    .delete()
+                    .eq(
+                        'id',
+                        order.id
+                    );
+
+
+                alert(
+                    'Could not save the order items to Supabase.\n\n' +
+                    itemsError.message
+                );
+
+                return null;
+
+            }
+
+
+            order.savedItems =
+                savedItems || [];
+
+        }
+
+        else {
+
+            order.savedItems = [];
+
+        }
+
+
+        console.log(
+            'TUX POS — Order saved to Supabase:',
+            order
         );
 
 
-        /*
-         * Delete the order header so we do not
-         * leave an incomplete order in Supabase.
-         */
+        return order;
 
-        await supabaseClient
-          .from('orders')
-          .delete()
-          .eq(
-            'id',
-            order.id
-          );
+    } catch (error) {
+
+        console.error(
+            'TUX POS — Order save failed:',
+            error
+        );
 
 
         alert(
-          'Could not save the order items to Supabase.\n\n' +
-          itemsError.message
+            'Could not save the order to Supabase.\n\n' +
+            error.message
         );
+
 
         return null;
 
-      }
-
-
-      order.savedItems =
-        savedItems || [];
-
     }
-
-    else {
-
-      order.savedItems = [];
-
-    }
-
-
-    console.log(
-      'TUX POS — Order saved to Supabase:',
-      order
-    );
-
-
-    return order;
-
-  } catch (error) {
-
-    console.error(
-      'TUX POS — Order save failed:',
-      error
-    );
-
-
-    alert(
-      'Could not save the order to Supabase.\n\n' +
-      error.message
-    );
-
-
-    return null;
-
-  }
 
 }
-
-
-
 
 
 
@@ -752,33 +759,189 @@ async function restoreOrderCounterForCurrentShift() {
 
 
 /* =========================================================
-   TUX POS — CURRENT ORDER NOTE
+   TUX POS — CURRENT ORDER NOTES
    ========================================================= */
 
 let currentOrderNote = '';
+let currentOrderNotes = [];
 
 
 /* =========================================================
    OPEN NOTE EDITOR
    ========================================================= */
 
-function openOrderNoteModal() {
+/* =========================================================
+   ORDER NOTES MODAL
+   ========================================================= */
 
-    const note = prompt(
-        'Write a note for this order:',
-        currentOrderNote
-    );
+async function openOrderNoteModal() {
 
-    // Keep the existing note if the user cancels.
-    if (note === null) {
-        return;
+    if (!Array.isArray(currentOrderNotes)) {
+        currentOrderNotes = [];
     }
 
-    currentOrderNote = note.trim();
+    while (true) {
+
+        const existingNotes = currentOrderNotes.length > 0
+            ? currentOrderNotes.map(function (note, index) {
+                return (index + 1) + '. ' + note;
+            }).join('\n')
+            : 'No notes added yet.';
+
+        const action = await tuxPrompt(
+            'ORDER NOTES',
+            existingNotes +
+            '\n\nEnter:\n' +
+            '1 - Add a new note\n' +
+            '2 - Remove a note\n' +
+            '3 - Finish',
+            '1'
+        );
+
+        if (action === null || action === '3') {
+            break;
+        }
+
+        if (action === '1') {
+
+            const newNote = await tuxPrompt(
+                'ADD ORDER NOTE',
+                'Write your new note:',
+                ''
+            );
+
+            if (newNote !== null && newNote.trim()) {
+                currentOrderNotes.push(newNote.trim());
+            }
+
+        } else if (action === '2') {
+
+            if (currentOrderNotes.length === 0) {
+
+                await tuxAlert(
+                    'There are no notes to remove.',
+                    'warning'
+                );
+
+                continue;
+            }
+
+            const noteNumber = await tuxPrompt(
+                'REMOVE ORDER NOTE',
+                'Enter the note number to remove:\n\n' +
+                existingNotes,
+                ''
+            );
+
+            if (noteNumber === null) {
+                continue;
+            }
+
+            const index = Number(noteNumber) - 1;
+
+            if (
+                Number.isInteger(index) &&
+                index >= 0 &&
+                index < currentOrderNotes.length
+            ) {
+
+                currentOrderNotes.splice(index, 1);
+
+            } else {
+
+                await tuxAlert(
+                    'Invalid note number.',
+                    'warning'
+                );
+
+            }
+
+        } else {
+
+            await tuxAlert(
+                'Please enter 1, 2, or 3.',
+                'warning'
+            );
+
+        }
+    }
+
+    currentOrderNote = currentOrderNotes.join('\n');
 
     renderCurrentOrderNote();
 }
 
+
+/* =========================================================
+   DISPLAY CURRENT ORDER NOTES
+   ========================================================= */
+
+function renderCurrentOrderNote() {
+
+    const display = document.getElementById(
+        'currentOrderNoteDisplay'
+    );
+
+    if (!display) return;
+
+    const notes = Array.isArray(currentOrderNotes)
+        ? currentOrderNotes.filter(function (note) {
+            return String(note).trim() !== '';
+        })
+        : [];
+
+    currentOrderNote = notes.join('\n');
+
+    if (notes.length === 0) {
+
+        display.style.display = 'none';
+        display.replaceChildren();
+
+        return;
+    }
+
+    display.style.display = 'block';
+    display.replaceChildren();
+
+    const title = document.createElement('div');
+
+    title.textContent = '📝 Order Notes:';
+    title.style.fontWeight = 'bold';
+    title.style.marginBottom = '6px';
+
+    display.appendChild(title);
+
+    const list = document.createElement('ol');
+
+    list.style.margin = '0';
+    list.style.paddingLeft = '25px';
+
+    notes.forEach(function (note) {
+
+        const item = document.createElement('li');
+
+        item.textContent = note;
+        item.style.marginBottom = '4px';
+
+        list.appendChild(item);
+
+    });
+
+    display.appendChild(list);
+}
+
+
+/* =========================================================
+   RESET CURRENT ORDER NOTES
+   ========================================================= */
+
+function clearCurrentOrderNote() {
+
+    currentOrderNote = '';
+    currentOrderNotes = [];
+
+    renderCurrentOrderNote();
+}
 
 /* =========================================================
    DISPLAY CURRENT ORDER NOTE
@@ -790,24 +953,52 @@ function renderCurrentOrderNote() {
         'currentOrderNoteDisplay'
     );
 
-    if (!display) {
-        return;
-    }
+    if (!display) return;
 
-    if (!currentOrderNote) {
+    // Get all current notes.
+    const notes = Array.isArray(currentOrderNotes)
+        ? currentOrderNotes.filter(note => String(note).trim())
+        : [];
+
+    // Keep compatibility with the old single-note variable.
+    currentOrderNote = notes.join('\n');
+
+    if (notes.length === 0) {
 
         display.style.display = 'none';
-        display.textContent = '';
+        display.replaceChildren();
 
         return;
     }
 
     display.style.display = 'block';
+    display.replaceChildren();
 
-    display.textContent =
-        '📝 Order Note: ' + currentOrderNote;
+    const title = document.createElement('div');
+
+    title.textContent = '📝 Order Notes:';
+    title.style.fontWeight = 'bold';
+    title.style.marginBottom = '6px';
+
+    display.appendChild(title);
+
+    const list = document.createElement('ol');
+
+    list.style.margin = '0';
+    list.style.paddingLeft = '25px';
+
+    notes.forEach(function(note) {
+
+        const item = document.createElement('li');
+
+        item.textContent = note;
+        item.style.marginBottom = '4px';
+
+        list.appendChild(item);
+    });
+
+    display.appendChild(list);
 }
-
 
 /* =========================================================
    RESET CURRENT ORDER NOTE
@@ -818,8 +1009,9 @@ function renderCurrentOrderNote() {
 function clearCurrentOrderNote() {
 
     currentOrderNote = '';
+currentOrderNotes = [];
 
-    renderCurrentOrderNote();
+renderCurrentOrderNote();
 }
 
 

@@ -27,8 +27,8 @@ function blockTuxPosCashierMutation(action) {
    LOGIN GUARD
    ========================================================= */
 
-
 function requireStaffLogin() {
+
   const activeRole =
     typeof getActiveRole === 'function'
       ? getActiveRole()
@@ -45,14 +45,16 @@ function requireStaffLogin() {
 
   // Preserve the existing worker login requirement.
   if (getActiveWorkers().length === 0) {
-    alert('Please login as staff first.');
+
+    tuxAlert('Please login as staff first.');
+
     openStaffLogin();
+
     return false;
   }
 
   return true;
 }
-
 
 
 /* =========================================================
@@ -431,13 +433,13 @@ async function deleteMenuItem() {
       return;
     }
 
-    if (
-      !confirm(
-        'Delete "' + foundItem.name + '" from the menu?'
-      )
-    ) {
-      return;
-    }
+   if (
+  !(await tuxConfirm(
+    'Delete "' + foundItem.name + '" from the menu?'
+  ))
+) {
+  return;
+}
 
     try {
       // Step 1: Update the item in Supabase.

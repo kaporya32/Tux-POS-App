@@ -1,0 +1,79 @@
+/* =========================================================
+   TUX POS — MAIN CSS
+   PREMIUM DARK MODE
+   ========================================================= */
+:root {
+  --tux-bg: #0b0f14;
+  --tux-bg-deep: #080b0f;
+  --tux-panel: #0e1217;
+  --tux-panel-2: #12171d;
+  --tux-card: #12161b;
+  --tux-card-hover: #191e24;
+  --tux-input: #0a0d11;
+  --tux-border: #242a31;
+  --tux-border-light: #303740;
+  --tux-border-soft: #202832;
+  --tux-text: #f5f7fa;
+  --tux-text-soft: #c5ccd5;
+  --tux-muted: #8d98a6;
+  --tux-muted-dark: #687381;
+  --tux-red: #e5484d;
+  --tux-red-hover: #f05a5f;
+  --tux-red-dark: #b9363b;
+  --tux-yellow: #f5c451;
+  --tux-yellow-hover: #ffd166;
+  --tux-green: #35c759;
+  --tux-green-dark: #249a42;
+  --tux-blue: #3b82f6;
+  --tux-blue-hover: #5595ff;
+  --tux-danger: #ef4444;
+  --tux-purple: #9b6cff;
+  --tux-shadow: rgba(0, 0, 0, 0.35);
+  --tux-shadow-heavy: rgba(0, 0, 0, 0.55);
+}
+/* =========================================================
+   RESET
+   ========================================================= */
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  width: 100%;
+  min-height:  100%;
+  margin: 0;
+}
+body {
+  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+  background: var(--tux-bg);
+  color: var(--tux-text);
+  padding: 6px;
+  direction: ltr;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* =========================================================
+   SCROLLBARS
+   ========================================================= */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #3a4654 transparent;
+}
+*::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background: #3a4654;
+  border-radius: 10px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: #4a5868;
+}

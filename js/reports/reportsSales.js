@@ -1,15 +1,7 @@
-
 /* =========================================================
    TUX POS — REPORT SALES
    Sales Report
    ========================================================= */
-
-
-/* =========================================================
-   SALES REPORT
-   ========================================================= */
-
-
 
 
 /* =========================================================
@@ -19,6 +11,7 @@
    - Preserves Admin Reports
    - Preserves Gard and Gam3ya reports
    - Displays orders from the active shift only
+   - Overall Delivery includes CLOSED shifts only
    ========================================================= */
 
 
@@ -179,8 +172,45 @@ function renderSalesReport() {
 
 
     /* =====================================================
+       ACTIVE SHIFT ID
+       ===================================================== */
+
+    const activeShiftId =
+        currentShift &&
+        currentShift.active === true &&
+        currentShift.supabaseId
+            ? String(currentShift.supabaseId)
+            : null;
+
+
+    /* =====================================================
        DELIVERY & CANCELLED ORDERS
        ===================================================== */
+
+    const deliveryResetTime = monthlyFinance?.deliveryResetAt
+        ? new Date(monthlyFinance.deliveryResetAt).getTime()
+        : 0;
+
+
+    function isOrderAfterDeliveryReset(order) {
+
+        if (!deliveryResetTime) return true;
+
+        const orderDate =
+            order.createdAt ||
+            order.created_at ||
+            order.createdAtTime ||
+            null;
+
+        if (!orderDate) return false;
+
+        const orderTime = new Date(orderDate).getTime();
+
+        return Number.isFinite(orderTime) &&
+               orderTime >= deliveryResetTime;
+
+    }
+
 
     const allReportOrders =
         Array.isArray(reportSales)
@@ -189,7 +219,8 @@ function renderSalesReport() {
 
 
     /*
-     * Delivery Today:
+     * DELIVERY TODAY
+     *
      * Completed orders belonging to the current shift.
      */
 
@@ -209,8 +240,11 @@ function renderSalesReport() {
 
 
     /*
-     * Overall Delivery:
-     * Completed orders across all shifts.
+     * OVERALL DELIVERY
+     *
+     * Completed orders from CLOSED shifts only.
+     *
+     * Orders belonging to the active shift are excluded.
      */
 
     const overallDelivery =
@@ -220,9 +254,24 @@ function renderSalesReport() {
                 const status =
                     String(order.status || '').toLowerCase();
 
-                return (
+                const orderShiftId =
+                    order.shiftId ??
+                    order.shift_id ??
+                    null;
+
+                const isCompleted =
                     status === 'done' ||
-                    status === 'completed'
+                    status === 'completed';
+
+                const belongsToActiveShift =
+                    activeShiftId !== null &&
+                    orderShiftId !== null &&
+                    String(orderShiftId) === activeShiftId;
+
+                return (
+                    isCompleted &&
+                    !belongsToActiveShift &&
+                    isOrderAfterDeliveryReset(order)
                 );
 
             })
@@ -241,17 +290,8 @@ function renderSalesReport() {
 
 
     /*
-     * Cancelled Orders:
-     * Cancelled orders belonging to the current shift.
+     * CANCELLED ORDERS
      */
-
-    const activeShiftId =
-        currentShift &&
-        currentShift.active === true &&
-        currentShift.supabaseId
-            ? String(currentShift.supabaseId)
-            : null;
-
 
     const cancelledOrders =
         allReportOrders.filter(function (order) {
@@ -259,16 +299,9 @@ function renderSalesReport() {
             const status =
                 String(order.status || '').toLowerCase();
 
-            const orderShiftId =
-                order.shiftId ??
-                order.shift_id ??
-                null;
-
             return (
                 status === 'cancelled' &&
-                activeShiftId !== null &&
-                orderShiftId !== null &&
-                String(orderShiftId) === activeShiftId
+                isOrderAfterDeliveryReset(order)
             );
 
         }).length;
@@ -404,14 +437,6 @@ function renderSalesReport() {
        CHECK THE ACTIVE SHIFT
        ===================================================== */
 
-    /*
-     * If there is no active shift, don't show old orders
-     * under "Order details for current session".
-     *
-     * Historical orders remain available through
-     * the saved Shift History reports.
-     */
-
     if (!activeShiftId) {
 
         listContainer.innerHTML = `
@@ -485,11 +510,7 @@ function renderSalesReport() {
 
 
     /*
-     * Prefer Supabase report data because it includes
-     * historical order details and item information.
-     *
-     * Use local orders only if no matching Supabase
-     * orders are available for this active shift.
+     * Prefer Supabase report data.
      */
 
     const sessionSales =
@@ -564,14 +585,12 @@ function renderSalesReport() {
                 const itemName =
                     String(item.name || 'Item');
 
-
                 const quantity =
                     Number(
                         item.qty ??
                         item.quantity ??
                         0
                     );
-
 
                 return (
                     itemName +
@@ -643,11 +662,78 @@ function renderSalesReport() {
             );
 
 
-        const orderNote =
-            String(
-                order.note || ''
-            ).trim();
+        /* =====================================================
+           MULTIPLE ORDER NOTES
+           Supports both new and old orders
+           ===================================================== */
 
+        const orderNotes =
+            Array.isArray(order.notes)
+                ? order.notes
+                : String(order.note || '').split(/\r?\n/);
+
+
+        const cleanOrderNotes =
+            orderNotes
+                .map(function (note) {
+                    return String(note).trim();
+                })
+                .filter(Boolean);
+
+
+        function escapeReportNote(value) {
+
+            return String(value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+
+        }
+
+
+        const orderNotesHtml =
+            cleanOrderNotes.length > 0
+                ? `
+                    <br>
+
+                    <div style="
+                        color:#f1c40f;
+                        font-size:10px;
+                        margin-top:5px;
+                    ">
+
+                        📝 Order Notes:
+
+                        <ol style="
+                            margin:4px 0 0 0;
+                            padding-left:20px;
+                        ">
+
+                            ${cleanOrderNotes.map(function (note) {
+
+                                return `
+                                    <li style="
+                                        margin-bottom:3px;
+                                        overflow-wrap:anywhere;
+                                    ">
+                                        ${escapeReportNote(note)}
+                                    </li>
+                                `;
+
+                            }).join('')}
+
+                        </ol>
+
+                    </div>
+                `
+                : '';
+
+
+        /* =====================================================
+           ORDER HTML
+           ===================================================== */
 
         html += `
             <div style="
@@ -696,20 +782,7 @@ function renderSalesReport() {
                         Staff: ${staffName}
                     </span>
 
-                    ${
-                        orderNote
-                            ? `
-                                <br>
-                                <span style="
-                                    color:#f1c40f;
-                                    font-size:10px;
-                                    overflow-wrap:anywhere;
-                                ">
-                                    Note: ${orderNote}
-                                </span>
-                            `
-                            : ''
-                    }
+                    ${orderNotesHtml}
 
                 </div>
 
@@ -751,12 +824,3 @@ function renderSalesReport() {
     listContainer.innerHTML = html;
 
 }
-
-
-
-
-
-
-
-
-

@@ -317,16 +317,13 @@ async function loadGamiyaFromSupabase() {
    Normal Admin BLOCKED
    ========================================================= */
 
-async function saveGamiyaToSupabase(
-  record
-) {
+async function saveGamiyaToSupabase(record) {
 
   /*
-    IMPORTANT:
-
-    Worker is NOT blocked here.
-
-    Only normal Admin is blocked.
+    PERMISSIONS:
+    Worker     = Allowed
+    TUX Admin  = Allowed
+    Normal Admin = Blocked
   */
 
   if (
@@ -334,89 +331,132 @@ async function saveGamiyaToSupabase(
       'register Gam3ya meals'
     )
   ) {
-
     return null;
   }
-
 
   if (!record) {
-
     return null;
   }
-
 
   try {
 
-    /*
-      worker_id must be a UUID.
-
-      For normal workers:
-        store worker UUID.
-
-      For admin_account:
-        store NULL and keep admin name
-        in worker_name.
-    */
-
-    const workerId =
-      record.workerId &&
-        String(record.workerId) !==
-        'admin_account'
-
-        ? record.workerId
-
+    const role =
+      typeof getActiveRole === 'function'
+        ? getActiveRole()
         : null;
 
 
-    const orderPayload = {
+    /*
+      Only Worker and TUX Admin can save.
+    */
 
-      worker_id:
-        workerId,
-
-      worker_name:
-        record.workerName || null,
-
-      shift_id:
-        record.shiftId || null,
-
-      total:
-        Number(
-          record.total || 0
-        )
-
-    };
-
-
-    const {
-      data: order,
-      error: orderError
-    } =
-      await supabaseClient
-        .from('gamiya_orders')
-        .insert(
-          orderPayload
-        )
-        .select('*')
-        .single();
-
-
-    if (orderError) {
-
-      console.error(
-        'TUX POS — Failed to save Gam3ya order:',
-        orderError
-      );
-
+    if (
+      role !== 'worker' &&
+      role !== 'tuxadmin'
+    ) {
 
       alert(
-        'Could not save the Gam3ya order in Supabase.\n\n' +
-        orderError.message
+        'You are not allowed to register Gam3ya meals.'
       );
-
 
       return null;
     }
 
+
+    /*
+      Get online presence tokens.
+    */
+
+    if (
+      typeof getTuxOnlinePresenceTokens !== 'function'
+    ) {
+
+      throw new Error(
+        'Online session tokens function was not found.'
+      );
+
+    }
+
+    const tokens =
+      getTuxOnlinePresenceTokens() || {};
+
+
+    let sessionToken = null;
+
+
+    /*
+      Find the correct session token.
+    */
+
+    if (role === 'worker') {
+
+      const workerId =
+        record.workerId &&
+        String(record.workerId) !== 'admin_account'
+          ? String(record.workerId)
+          : null;
+
+
+      if (!workerId) {
+
+        throw new Error(
+          'Worker ID is missing.'
+        );
+
+      }
+
+
+      const workerSession =
+        tokens[`worker:${workerId}`];
+
+
+      sessionToken =
+        typeof workerSession === 'string'
+          ? workerSession
+          : workerSession?.token ||
+            workerSession?.session_token ||
+            null;
+
+    }
+
+
+    if (role === 'tuxadmin') {
+
+      const tuxAdminKey =
+        Object.keys(tokens).find(
+          key => key.startsWith('tuxadmin:')
+        );
+
+
+      if (tuxAdminKey) {
+
+        const tuxAdminSession =
+          tokens[tuxAdminKey];
+
+        sessionToken =
+          typeof tuxAdminSession === 'string'
+            ? tuxAdminSession
+            : tuxAdminSession?.token ||
+              tuxAdminSession?.session_token ||
+              null;
+
+      }
+
+    }
+
+
+    if (!sessionToken) {
+
+      throw new Error(
+        'Your online session token was not found. Please log in again.'
+      );
+
+    }
+
+
+    /*
+      Validate Gam3ya items.
+    */
 
     const items =
       Array.isArray(record.items)
@@ -424,100 +464,104 @@ async function saveGamiyaToSupabase(
         : [];
 
 
-    if (
-      items.length === 0
-    ) {
-
-      await supabaseClient
-        .from('gamiya_orders')
-        .delete()
-        .eq(
-          'id',
-          order.id
-        );
-
+    if (items.length === 0) {
 
       alert(
         'Cannot save an empty Gam3ya meal.'
       );
 
-
       return null;
+
     }
 
 
     const itemPayload =
-      items.map(
-        function (item) {
+      items.map(function (item) {
 
-          return {
+        return {
 
-            gamiya_order_id:
-              order.id,
+          name:
+            String(item.name || '').trim(),
 
-            name:
-              item.name,
+          price:
+            Number(item.price || 0),
 
-            price:
-              Number(
-                item.price || 0
-              ),
+          qty:
+            Number(item.qty || 0)
 
-            quantity:
-              Number(
-                item.qty || 0
-              )
+        };
 
-          };
+      });
 
-        }
-      );
 
+    /*
+      Call the secure Supabase RPC.
+
+      The database determines the worker identity
+      from the validated online session token.
+    */
 
     const {
-      error: itemsError
-    } =
-      await supabaseClient
-        .from('gamiya_order_items')
-        .insert(
+      data,
+      error
+    } = await supabaseClient.rpc(
+      'save_gamiya_order',
+      {
+
+        p_session_token:
+          sessionToken,
+
+        p_shift_id:
+          record.shiftId || null,
+
+        p_total:
+          Number(record.total || 0),
+
+        p_items:
           itemPayload
-        );
+
+      }
+    );
 
 
-    if (itemsError) {
+    if (error) {
 
       console.error(
-        'TUX POS — Failed to save Gam3ya items:',
-        itemsError
+        'TUX POS — Failed to save Gam3ya order:',
+        error
       );
-
-
-      await supabaseClient
-        .from('gamiya_orders')
-        .delete()
-        .eq(
-          'id',
-          order.id
-        );
-
 
       alert(
-        'Could not save the Gam3ya meal items.\n\n' +
-        itemsError.message
+        'Could not save the Gam3ya order.\n\n' +
+        error.message
       );
 
-
       return null;
+
     }
+
+
+    if (
+      !data ||
+      data.ok !== true ||
+      !data.order
+    ) {
+
+      throw new Error(
+        'Supabase did not return a valid saved Gam3ya order.'
+      );
+
+    }
+
+
+    const order = data.order;
 
 
     /*
       Build the local record.
 
-      Keep the ORIGINAL workerId here.
-
-      This is important because the Admin
-      Gam3ya filter needs the worker UUID.
+      Preserve the original workerId because
+      Admin Gam3ya filters may use it.
     */
 
     const savedRecord = {
@@ -532,64 +576,56 @@ async function saveGamiyaToSupabase(
         order.shift_id || null,
 
       workerId:
-        record.workerId || null,
+        order.worker_id || record.workerId || null,
 
       workerName:
-        order.worker_name || '',
+        order.worker_name || record.workerName || '',
 
       items:
-        items.map(
-          function (item) {
+        itemPayload.map(function (item) {
 
-            return {
+          return {
 
-              name:
-                item.name,
+            name:
+              item.name,
 
-              price:
-                Number(
-                  item.price || 0
-                ),
+            price:
+              item.price,
 
-              qty:
-                Number(
-                  item.qty || 0
-                )
+            qty:
+              item.qty
 
-            };
+          };
 
-          }
-        ),
+        }),
 
       total:
-        Number(
-          order.total || 0
-        ),
+        Number(order.total || 0),
 
       time:
         order.created_at
           ? new Date(
-            order.created_at
-          ).toLocaleTimeString(
-            [],
-            {
-              hour: '2-digit',
-              minute: '2-digit'
-            }
-          )
+              order.created_at
+            ).toLocaleTimeString(
+              [],
+              {
+                hour: '2-digit',
+                minute: '2-digit'
+              }
+            )
           : new Date().toLocaleTimeString(
-            [],
-            {
-              hour: '2-digit',
-              minute: '2-digit'
-            }
-          ),
+              [],
+              {
+                hour: '2-digit',
+                minute: '2-digit'
+              }
+            ),
 
       date:
         order.created_at
           ? new Date(
-            order.created_at
-          ).toLocaleDateString()
+              order.created_at
+            ).toLocaleDateString()
           : new Date().toLocaleDateString(),
 
       createdAt:
@@ -599,32 +635,28 @@ async function saveGamiyaToSupabase(
 
 
     /*
-      Keep local state updated.
-
-      The Worker will not see the page because
-      renderGamiyaView() is protected.
-
-      Admin/Tux Admin can see the record.
+      Update local state.
     */
 
-    gamiyaOrders =
-      [
-        savedRecord,
-        ...(Array.isArray(gamiyaOrders)
-          ? gamiyaOrders
-          : [])
-      ];
+    gamiyaOrders = [
+
+      savedRecord,
+
+      ...(Array.isArray(gamiyaOrders)
+        ? gamiyaOrders
+        : [])
+
+    ];
 
 
     /*
-      Only render the Gam3ya UI if the
-      current account is allowed to view it.
+      Render only for accounts allowed
+      to view the Gam3ya page.
     */
 
     if (
-      typeof getActiveRole !== 'function' ||
-      getActiveRole() === 'admin' ||
-      getActiveRole() === 'tuxadmin'
+      role === 'admin' ||
+      role === 'tuxadmin'
     ) {
 
       if (
@@ -648,7 +680,7 @@ async function saveGamiyaToSupabase(
 
 
     console.log(
-      'TUX POS — Gam3ya order saved:',
+      'TUX POS — Gam3ya order saved successfully:',
       savedRecord
     );
 
@@ -664,19 +696,16 @@ async function saveGamiyaToSupabase(
       error
     );
 
-
     alert(
       'Could not save the Gam3ya meal.\n\n' +
       error.message
     );
-
 
     return null;
 
   }
 
 }
-
 
 /* =========================================================
    RESET GAMIYA IN SUPABASE

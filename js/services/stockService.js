@@ -1025,7 +1025,7 @@ async function loadRecipesFromSupabase() {
 
         if (
           !recipes[
-            recipe.menu_item_id
+          recipe.menu_item_id
           ]
         ) {
 
@@ -1146,7 +1146,7 @@ async function saveRecipeToSupabase(
         const quantity =
           Number(
             recipeData[
-              stockItemId
+            stockItemId
             ] || 0
           );
 
@@ -1154,7 +1154,7 @@ async function saveRecipeToSupabase(
         if (
           quantity > 0 &&
           stockInventory[
-            stockItemId
+          stockItemId
           ]
         ) {
 
@@ -1245,7 +1245,7 @@ async function saveRecipeToSupabase(
       'TUX POS — Recipe saved:',
       menuItemId,
       recipes[
-        menuItemId
+      menuItemId
       ]
     );
 
@@ -1354,7 +1354,7 @@ function getRecipeForMenuItem(
 
   return (
     recipes[
-      menuItemId
+    menuItemId
     ] || {}
   );
 
@@ -1379,7 +1379,7 @@ function findMenuItemByName(
 
       const items =
         menuItems[
-          category
+        category
         ];
 
 
@@ -1400,16 +1400,16 @@ function findMenuItemByName(
               String(
                 item.name
               )
-              .trim()
-              .toLowerCase()
+                .trim()
+                .toLowerCase()
             ) ===
-            (
-              String(
-                itemName
-              )
-              .trim()
-              .toLowerCase()
-            );
+              (
+                String(
+                  itemName
+                )
+                  .trim()
+                  .toLowerCase()
+              );
 
           }
         );
@@ -1512,7 +1512,7 @@ function findMenuItemByName(
 
 
 
-async function deductStockForOrder(ord) {
+async function deductStockForOrder(ord, action = 'deduct') {
 
   console.log(
     'TUX POS — STOCK DEDUCTION V2 FUNCTION RUNNING.'
@@ -2165,16 +2165,21 @@ async function deductStockForOrder(ord) {
         data: deductionResult,
         error: deductionError
       } = await deductionClient.rpc(
-        'deduct_stock_for_order_v2',
+        'adjust_stock_for_order_v2',
         {
           p_stock_item_id: stockItemId,
           p_quantity: quantity,
           p_reference_id: referenceId,
           p_movement_type: movementType,
-          p_note: movementNote,
+          p_note:
+            action === 'restore'
+              ? 'Stock restored after order cancellation'
+              : movementNote,
           p_role: activeRole,
           p_account_id: accountId,
-          p_session_token: sessionToken
+          p_session_token: sessionToken,
+          p_action: action
+
         }
       );
 
@@ -2183,22 +2188,27 @@ async function deductStockForOrder(ord) {
         console.error(
           'TUX POS — Stock deduction RPC failed.',
           {
+            message: deductionError.message,
+            details: deductionError.details,
+            hint: deductionError.hint,
+            code: deductionError.code,
             stockItemId,
             stockItemName: stockItem.name,
             quantity,
             referenceId,
             movementType,
+            action,
             activeRole,
-            accountId,
-            error: deductionError
+            accountId
           }
         );
 
         alert(
-          'Could not deduct stock for "' +
+          'Could not process stock for "' +
           String(stockItem.name || stockItemId) +
           '".\n\n' +
-          deductionError.message
+          'Error: ' + deductionError.message +
+          '\nCode: ' + (deductionError.code || 'Unknown')
         );
 
         return false;
@@ -2570,26 +2580,26 @@ function getCashierLowStockItems(orderItems) {
    DISPLAY ORDER-SPECIFIC STOCK SHORTAGES
    ========================================================= */
 
-  function showCashierLowStockPopup(items) {
-    if (!Array.isArray(items) || items.length === 0) {
-      return;
-    }
-
-    const details = items.map(function (item) {
-      const unit = item.unit ? ' ' + item.unit : '';
-
-      return (
-        '• ' + item.name + '\n' +
-        '  Required: ' + item.required + unit + '\n' +
-        '  Available: ' + item.current + unit + '\n' +
-        '  Short by: ' + item.shortBy + unit
-      );
-    }).join('\n\n');
-
-    alert(
-      'CANNOT SEND ORDER TO KITCHEN\n\n' +
-      'The current order requires more stock than is available:\n\n' +
-      details +
-      '\n\nPlease update the stock before sending this order.'
-    );
+function showCashierLowStockPopup(items) {
+  if (!Array.isArray(items) || items.length === 0) {
+    return;
   }
+
+  const details = items.map(function (item) {
+    const unit = item.unit ? ' ' + item.unit : '';
+
+    return (
+      '• ' + item.name + '\n' +
+      '  Required: ' + item.required + unit + '\n' +
+      '  Available: ' + item.current + unit + '\n' +
+      '  Short by: ' + item.shortBy + unit
+    );
+  }).join('\n\n');
+
+  alert(
+    'CANNOT SEND ORDER TO KITCHEN\n\n' +
+    'The current order requires more stock than is available:\n\n' +
+    details +
+    '\n\nPlease update the stock before sending this order.'
+  );
+}

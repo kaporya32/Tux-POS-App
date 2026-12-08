@@ -1093,6 +1093,11 @@ function renderWorkersSummary() {
 
 
 
+/* =========================================================
+   TODAY'S WORKERS
+   Attendance status only — no Online / Offline indicator
+   ========================================================= */
+
 function renderTodayWorkers() {
   const container =
     document.getElementById('todayWorkersList');
@@ -1101,9 +1106,7 @@ function renderTodayWorkers() {
     return;
   }
 
-  /* =======================================================
-     ACTIVE WORKERS
-     ======================================================= */
+  /* ---------- ACTIVE WORKERS ---------- */
 
   const workers = Array.isArray(workersList)
     ? workersList.filter(function (account) {
@@ -1121,41 +1124,7 @@ function renderTodayWorkers() {
     return;
   }
 
-  /* =======================================================
-     SHARED ONLINE PRESENCE
-     ======================================================= */
-
-  const presence = Array.isArray(tuxOnlinePresenceCache)
-    ? tuxOnlinePresenceCache
-    : [];
-
-  const now = Date.now();
-  const onlineThreshold = 90 * 1000;
-
-  function isWorkerOnline(worker) {
-    return presence.some(function (session) {
-      if (
-        !session ||
-        String(session.role || '').toLowerCase() !== 'worker' ||
-        String(session.account_id || '') !== String(worker.id || '') ||
-        session.logged_out_at
-      ) {
-        return false;
-      }
-
-      const lastSeen = Date.parse(session.last_seen_at || '');
-
-      return (
-        Number.isFinite(lastSeen) &&
-        now - lastSeen <= onlineThreshold &&
-        now >= lastSeen
-      );
-    });
-  }
-
-  /* =======================================================
-     ATTENDANCE — KEEP EXISTING LOGIC
-     ======================================================= */
+  /* ---------- ATTENDANCE ---------- */
 
   const today = getTodayKey();
 
@@ -1178,55 +1147,16 @@ function renderTodayWorkers() {
       );
     });
 
-    let attendanceStatus =
-      '<span class="worker-status-absent">Absent</span>';
+    const attendanceStatus = hasActiveSession
+      ? '<span class="worker-status-working">Working</span>'
+      : '<span class="worker-status-absent">Absent</span>';
 
-    let times = '';
+    const times =
+      'Sessions: ' + todaySessions.length +
+      ' | Hours: ' +
+      formatHours(getWorkerHoursForToday(worker));
 
-    if (hasActiveSession) {
-      attendanceStatus =
-        '<span class="worker-status-working">Working</span>';
-
-      times =
-        'Sessions: ' + todaySessions.length +
-        ' | Hours: ' +
-        formatHours(getWorkerHoursForToday(worker));
-    } else if (todaySessions.length > 0) {
-      times =
-        'Sessions: ' + todaySessions.length +
-        ' | Hours: ' +
-        formatHours(getWorkerHoursForToday(worker));
-    }
-
-    /* =====================================================
-       ONLINE STATUS — SEPARATE FROM ATTENDANCE
-       ===================================================== */
-
-    const online = isWorkerOnline(worker);
-
-    const onlineStatus = online
-      ? '<span style="' +
-          'display:inline-block;' +
-          'padding:3px 7px;' +
-          'border-radius:10px;' +
-          'background:rgba(46,204,113,0.12);' +
-          'color:#2ecc71;' +
-          'font-size:10px;' +
-          'font-weight:600;' +
-        '><span style="font-size:8px;">●</span> Online</span>'
-      : '<span style="' +
-          'display:inline-block;' +
-          'padding:3px 7px;' +
-          'border-radius:10px;' +
-          'background:rgba(149,165,166,0.12);' +
-          'color:#95a5a6;' +
-          'font-size:10px;' +
-          'font-weight:600;' +
-        '><span style="font-size:8px;">●</span> Offline</span>';
-
-    /* =====================================================
-       RENDER ROW
-       ===================================================== */
+    /* ---------- RENDER WORKER ---------- */
 
     html += `
       <div class="attendance-row">
@@ -1240,13 +1170,7 @@ function renderTodayWorkers() {
           </div>
         </div>
 
-        <div style="
-          display:flex;
-          flex-direction:column;
-          align-items:flex-end;
-          gap:5px;
-        ">
-          ${onlineStatus}
+        <div>
           ${attendanceStatus}
         </div>
       </div>
