@@ -387,6 +387,14 @@ async function saveOrderToSupabase(orderData) {
 
             delivery_fee: Number(orderData.deliveryFee || 0),
 
+            is_delivery_order: orderData.isDeliveryOrder === true,
+
+            customer_name: orderData.customerName || null,
+
+            customer_phone: orderData.customerPhone || null,
+
+            customer_address: orderData.customerAddress || null,
+
             total: Number(orderData.total || 0),
 
             cash_paid: Number(orderData.cashPaid || 0),

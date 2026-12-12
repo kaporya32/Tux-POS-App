@@ -67,6 +67,28 @@ window.loadKitchenOrdersFromSupabase = async function () {
 
         note: String(order.note || ''),
 
+        isDeliveryOrder:
+          order.is_delivery_order === true ||
+          order.isDeliveryOrder === true,
+
+        customerName: String(
+          order.customer_name ??
+          order.customerName ??
+          ''
+        ),
+
+        customerPhone: String(
+          order.customer_phone ??
+          order.customerPhone ??
+          ''
+        ),
+
+        customerAddress: String(
+          order.customer_address ??
+          order.customerAddress ??
+          ''
+        ),
+
         items: items,
 
         subtotal: Number(order.subtotal || 0),
@@ -553,6 +575,47 @@ function renderKitchenBoard() {
     }
 
     /*
+     * DELIVERY CUSTOMER DETAILS
+     */
+
+    const isDeliveryOrder =
+      ord.isDeliveryOrder === true ||
+      ord.is_delivery_order === true;
+
+    let deliveryHtml = '';
+
+    if (isDeliveryOrder) {
+
+      const customerName =
+        ord.customerName || ord.customer_name || '';
+
+      const customerPhone =
+        ord.customerPhone || ord.customer_phone || '';
+
+      const customerAddress =
+        ord.customerAddress || ord.customer_address || '';
+
+      deliveryHtml = `
+        <div style="
+          margin:10px 0;
+          font-size:13px;
+          line-height:1.6;
+          overflow-wrap:anywhere;
+        ">
+          <strong style="
+            display:block;
+            border-top:1px solid #fff;
+            padding-top:8px;
+            margin-top:8px;
+          ">Delivery order</strong>
+          Customer name: ${escapeKitchenPrintText(customerName)}<br>
+          Phone: ${escapeKitchenPrintText(customerPhone)}<br>
+          Address: ${escapeKitchenPrintText(customerAddress)}
+        </div>
+      `;
+    }
+
+    /*
      * ORDER CARD
      */
 
@@ -572,8 +635,8 @@ function renderKitchenBoard() {
               padding:2px 6px;
               font-size:9px;
             "
-            onclick="printKitchenOrder(${index})">
-            Print
+            onclick="printKitchenOrder(${index}, 1)">
+            Preview
           </button>
 
         </div>
@@ -605,36 +668,9 @@ function renderKitchenBoard() {
           ${itemsHtml}
         </div>
 
+        ${deliveryHtml}
+
         ${noteHtml}
-
-        <!-- ORDER TOTAL -->
-
-        <div style="
-          display:flex;
-          justify-content:space-between;
-          align-items:center;
-          gap:10px;
-          padding-top:10px;
-          margin-top:4px;
-          border-top:1px solid rgba(255,255,255,0.08);
-        ">
-
-          <strong style="
-            font-size:14px;
-            color:#f0f0f0;
-          ">
-            Order Total
-          </strong>
-
-          <strong style="
-            font-size:16px;
-            color:#fff;
-            white-space:nowrap;
-          ">
-            ${Number(ord.total || 0).toFixed(2)} LE
-          </strong>
-
-        </div>
 
         <div style="
           display:flex;
@@ -952,7 +988,11 @@ async function loadKitchenOrders() {
    ========================================================= */
 
 
-async function printKitchenOrder(index) {
+async function printKitchenOrder(
+  index,
+  copies = 1,
+  autoPrint = false
+) {
 
   /* =========================================================
      GET ORDER
@@ -1002,6 +1042,10 @@ async function printKitchenOrder(index) {
       error
     );
 
+    if (receiptWindow && !receiptWindow.closed) {
+      receiptWindow.close();
+    }
+
     alert(
       'Could not load the shared print settings. ' +
       'Please check your connection and try printing again.'
@@ -1023,6 +1067,11 @@ async function printKitchenOrder(index) {
         Number(printSettings.thermal_width_mm) || 80
       )
     );
+
+  const copiesToPrint =
+    Number.isFinite(Number(copies))
+      ? Math.max(1, Math.floor(Number(copies)))
+      : 1;
 
   /* =========================================================
      ORDER INFORMATION
@@ -1123,6 +1172,46 @@ async function printKitchenOrder(index) {
     ord.orderType ||
     ord.order_type ||
     'Not specified';
+
+  const isDeliveryOrder =
+    ord.isDeliveryOrder === true ||
+    ord.is_delivery_order === true;
+
+  const customerName =
+    ord.customerName ||
+    ord.customer_name ||
+    '';
+
+  const customerPhone =
+    ord.customerPhone ||
+    ord.customer_phone ||
+    '';
+
+  const customerAddress =
+    ord.customerAddress ||
+    ord.customer_address ||
+    '';
+
+  const deliveryCustomerPrintHtml =
+    isDeliveryOrder
+      ? `
+        <div class="info-row">
+          <strong>Delivery order</strong>
+        </div>
+        <div class="info-row">
+          <span>Customer name</span>
+          <span>${escape(customerName)}</span>
+        </div>
+        <div class="info-row">
+          <span>Phone</span>
+          <span>${escape(customerPhone)}</span>
+        </div>
+        <div class="info-row">
+          <span>Address</span>
+          <span>${escape(customerAddress)}</span>
+        </div>
+      `
+      : '';
 
   const cashPaid = Number(
     ord.cashPaid ??
@@ -1529,6 +1618,8 @@ const menuImagePath =
         <span>${escape(orderType)}</span>
       </div>
 
+      ${deliveryCustomerPrintHtml}
+
       <div class="info-row">
         <span>Payment Method</span>
         <span>${escape(paymentMethod)}</span>
@@ -1639,14 +1730,18 @@ const menuImagePath =
         window.onload = function () {
           try {
             if (typeof QRCode !== 'undefined') {
-              new QRCode(
-                document.getElementById('qrcode'),
-                {
-                  text: '${menuImagePath}',
-                  width: 110,
-                  height: 110
-                }
-              );
+              document
+                .querySelectorAll('[id="qrcode"]')
+                .forEach(function (element) {
+                  new QRCode(
+                    element,
+                    {
+                      text: '${menuImagePath}',
+                      width: 110,
+                      height: 110
+                    }
+                  );
+                });
             }
           } catch (error) {
             console.error(
@@ -1655,9 +1750,25 @@ const menuImagePath =
             );
           }
 
-          setTimeout(function () {
-            window.print();
-          }, 700);
+          if (${autoPrint}) {
+            let copiesPrinted = 0;
+
+            function printNextCopy() {
+              copiesPrinted += 1;
+              window.print();
+            }
+
+            window.addEventListener('afterprint', function () {
+              if (copiesPrinted < ${copiesToPrint}) {
+                setTimeout(printNextCopy, 500);
+              }
+            });
+
+            setTimeout(function () {
+              printNextCopy();
+            }, 700);
+          }
+
         };
       <\/script>
 
@@ -1665,24 +1776,150 @@ const menuImagePath =
     </html>
   `;
 
-  /* =========================================================
-     OPEN PRINT WINDOW
-     ========================================================= */
+  if (autoPrint) {
+    const printFrame = document.createElement('iframe');
+    printFrame.title = 'Kitchen order print';
+    printFrame.tabIndex = -1;
+    printFrame.setAttribute('aria-hidden', 'true');
+    printFrame.style.position = 'fixed';
+    printFrame.style.left = '-10000px';
+    printFrame.style.bottom = '0';
+    printFrame.style.width = '0';
+    printFrame.style.height = '0';
+    printFrame.style.border = '0';
 
-  const printWindow = window.open(
-    '',
-    '_blank',
-    'width=420,height=750'
-  );
+    document.body.appendChild(printFrame);
 
-  if (!printWindow) {
-    alert('Please allow pop-ups to print the receipt.');
+    const printWindow = printFrame.contentWindow;
+    const printDocument = printFrame.contentDocument;
+
+    if (!printWindow || !printDocument) {
+      printFrame.remove();
+      console.error('Could not create the kitchen print frame.');
+      alert('Could not prepare the kitchen order for printing.');
+      return;
+    }
+
+    let completedPrintJobs = 0;
+
+    printWindow.addEventListener('afterprint', function () {
+      completedPrintJobs += 1;
+
+      if (completedPrintJobs >= copiesToPrint) {
+        printFrame.remove();
+      }
+    });
+
+    printDocument.open();
+    printDocument.write(receiptHTML);
+    printDocument.close();
     return;
   }
 
-  printWindow.document.open();
-  printWindow.document.write(receiptHTML);
-  printWindow.document.close();
+  const existingPreview =
+    document.getElementById('kitchenReceiptPreview');
+
+  if (existingPreview) {
+    existingPreview.remove();
+  }
+
+  const previewModal = document.createElement('div');
+  previewModal.id = 'kitchenReceiptPreview';
+  previewModal.style.cssText = `
+    position:fixed;
+    inset:0;
+    z-index:100000;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:16px;
+    background:rgba(0,0,0,0.78);
+  `;
+  previewModal.innerHTML = `
+    <div style="
+      display:flex;
+      flex-direction:column;
+      width:94vw;
+      max-width:900px;
+      height:92vh;
+      background:#1e1e2d;
+      border:1px solid #555;
+      border-radius:8px;
+      overflow:hidden;
+    ">
+      <div style="
+        display:flex;
+        align-items:center;
+        justify-content:space-between;
+        gap:12px;
+        padding:12px 16px;
+        color:#fff;
+      ">
+        <strong>Receipt preview — Order #${escape(orderNum)}</strong>
+        <button type="button" data-close-preview style="padding:7px 12px;">
+          Close
+        </button>
+      </div>
+      <iframe
+        title="Kitchen receipt preview"
+        style="flex:1;width:100%;border:0;background:#fff;">
+      </iframe>
+      <div style="
+        display:flex;
+        justify-content:flex-end;
+        gap:10px;
+        padding:12px 16px;
+      ">
+        <button type="button" data-close-preview style="padding:9px 16px;">
+          Cancel
+        </button>
+        <button type="button" data-print-receipt style="padding:9px 16px;">
+          Print ${copiesToPrint} ${copiesToPrint === 1 ? 'copy' : 'copies'}
+        </button>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(previewModal);
+
+  const previewFrame =
+    previewModal.querySelector('iframe');
+
+  const previewDocument =
+    previewFrame?.contentDocument;
+
+  if (!previewFrame || !previewDocument) {
+    previewModal.remove();
+    console.error('Could not create the receipt preview.');
+    alert('Could not prepare the receipt preview.');
+    return;
+  }
+
+  previewDocument.open();
+  previewDocument.write(receiptHTML);
+  previewDocument.close();
+
+  previewModal
+    .querySelectorAll('[data-close-preview]')
+    .forEach(function (button) {
+      button.addEventListener('click', function () {
+        previewModal.remove();
+      });
+    });
+
+  previewModal
+    .querySelector('[data-print-receipt]')
+    .addEventListener('click', function () {
+      const previewWindow = previewFrame.contentWindow;
+
+      if (!previewWindow) {
+        alert('The receipt preview is not available for printing.');
+        return;
+      }
+
+      previewWindow.focus();
+      previewWindow.print();
+    });
 
 }
 

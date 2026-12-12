@@ -869,6 +869,18 @@ function calcRemaining() {
       : '#ff4757';
 }
 
+function toggleDeliveryCustomerFields() {
+
+    const checkbox = document.getElementById('isDeliveryOrder');
+    const fields = document.getElementById('deliveryCustomerFields');
+
+    if (!checkbox || !fields) return;
+
+    fields.style.display = checkbox.checked
+        ? 'flex'
+        : 'none';
+
+}
 
 
 
@@ -1012,6 +1024,27 @@ async function sendOrder() {
                 document.getElementById('deliveryFee')?.value
             ) || 0
         );
+
+    const isDeliveryOrder =
+        document.getElementById('isDeliveryOrder')?.checked || false;
+
+    const customerName =
+        document.getElementById('customerName')?.value.trim() || '';
+
+    const customerPhone =
+        document.getElementById('customerPhone')?.value.trim() || '';
+
+    const customerAddress =
+        document.getElementById('customerAddress')?.value.trim() || '';
+
+    if (isDeliveryOrder) {
+
+        if (!customerName || !customerPhone || !customerAddress) {
+            alert('Please enter the customer name, phone number, and address.');
+            return;
+        }
+
+    }
 
     if (
         !Number.isFinite(subtotal) ||
@@ -1176,6 +1209,10 @@ async function sendOrder() {
 
         discount: disc,
         deliveryFee: deliveryFee,
+        isDeliveryOrder: isDeliveryOrder,
+        customerName: isDeliveryOrder ? customerName : '',
+        customerPhone: isDeliveryOrder ? customerPhone : '',
+        customerAddress: isDeliveryOrder ? customerAddress : '',
 
         orderNum: orderCounter++,
 
@@ -1250,6 +1287,14 @@ async function sendOrder() {
 
     renderSalesReport();
     saveCurrentShiftData();
+
+    if (typeof printKitchenOrder === 'function') {
+        await printKitchenOrder(0, 2, true);
+    } else {
+        console.error(
+            'Kitchen order printing is unavailable.'
+        );
+    }
 
     alert(
         'Order #' +
