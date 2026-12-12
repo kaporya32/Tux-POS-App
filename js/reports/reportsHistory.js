@@ -108,15 +108,15 @@ async function resetShiftHistory() {
       '[TUX POS] Starting deletion of all closed shifts...'
     );
 
-    const {
-      data: deletedCount,
-      error: deleteError
-    } = await supabaseClient.rpc(
-      'delete_closed_shift_data',
-      {
-        p_shift_id: null
-      }
-    );
+  const {
+  data: deletedCount,
+  error: deleteError
+} = await tuxAdminAuthClient.rpc(
+  'delete_closed_shift_data',
+  {
+    p_shift_id: null
+  }
+);
 
 
     /* ===================================================
@@ -794,15 +794,26 @@ async function deleteShiftDataFromSupabase(shiftId) {
   }
 
   if (
-    typeof supabaseClient === 'undefined' ||
-    !supabaseClient
+    typeof tuxAdminAuthClient === 'undefined' ||
+    !tuxAdminAuthClient
   ) {
     throw new Error(
-      'Supabase client is not available.'
+      'TUX Admin authentication client is not available.'
     );
   }
 
-  const { data, error } = await supabaseClient.rpc(
+  const {
+    data: sessionData,
+    error: sessionError
+  } = await tuxAdminAuthClient.auth.getSession();
+
+  if (sessionError || !sessionData?.session) {
+    throw new Error(
+      'TUX Admin session is not authenticated. Please log in again.'
+    );
+  }
+
+  const { data, error } = await tuxAdminAuthClient.rpc(
     'delete_closed_shift_data',
     {
       p_shift_id: shiftId
