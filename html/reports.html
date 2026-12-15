@@ -120,33 +120,89 @@
     </div>
 
 
+    <!-- REPORT FINANCE CONTROLS -->
+
+    <div id="financeControls" style="
+          display: none;
+          flex-wrap: wrap;
+          justify-content: space-between;
+          gap: 12px;
+          margin: 12px 0 16px;
+          padding: 12px 14px;
+          align-items: center;
+          background: #151522;
+          border: 1px solid #8a7412;
+          border-left: 4px solid #f1c40f;
+          border-radius: 8px;
+        ">
+
+      <div style="display:flex; flex-direction:column; gap:3px;">
+        <strong style="color:#f1c40f; font-size:12px;">
+          Report Finance
+        </strong>
+        <span style="font-size:10px; color:#888;">
+          Monthly finance totals
+        </span>
+      </div>
+
+      <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+        <span style="font-size:10px; color:#aaa;">
+          Bank / Overall values:
+        </span>
+
+        <button class="btn-save" style="
+              padding: 6px 11px;
+              font-size: 10px;
+              background: #2980b9;
+            " onclick="editFinanceValues()">
+          ✏️ Edit
+        </button>
+
+        <button class="btn-save" style="
+              padding: 6px 11px;
+              font-size: 10px;
+              background: #c0392b;
+            " onclick="resetFinanceValues()">
+          ♻ Reset to Zero
+        </button>
+      </div>
+
+    </div>
+
+
     <!-- ADMIN REPORTS -->
 
     <div class="panel-box" style="
-          margin-top: 5px;
-          margin-bottom: 5px;
+          margin-top: 18px;
+          margin-bottom: 12px;
+          padding: 14px;
           border: 1px solid #2980b9;
-          background: #151522;
+          border-left: 4px solid #3498db;
+          border-radius: 9px;
+          background: #121722;
         ">
 
       <div style="
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin-bottom: 6px;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 12px;
           ">
 
         <h3 style="
               color: #3498db;
               margin: 0;
-              font-size: 12px;
+              font-size: 14px;
             ">
           Admin Reports
         </h3>
 
         <div style="
               display: flex;
-              gap: 5px;
+              flex-wrap: wrap;
+              gap: 7px;
               align-items: center;
             ">
 
@@ -176,8 +232,9 @@
       <!-- FIVE ADMIN REPORTS -->
 
       <div class="stats-grid" style="
-            grid-template-columns: repeat(5, 1fr);
-            margin-bottom: 5px;
+            grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+            gap: 10px;
+            margin-bottom: 8px;
           ">
 
         <div class="stat-card">
@@ -326,38 +383,6 @@
         </div>
 
       </div>
-
-    </div>
-
-
-    <!-- FINANCE CONTROLS -->
-
-    <div id="financeControls" style="
-          display: none;
-          gap: 6px;
-          margin-bottom: 5px;
-          align-items: center;
-        ">
-
-      <span style="font-size: 10px; color: #888;">
-        Bank / Overall values:
-      </span>
-
-      <button class="btn-save" style="
-            padding: 4px 10px;
-            font-size: 10px;
-            background: #2980b9;
-          " onclick="editFinanceValues()">
-        ✏️ Edit
-      </button>
-
-      <button class="btn-save" style="
-            padding: 4px 10px;
-            font-size: 10px;
-            background: #c0392b;
-          " onclick="resetFinanceValues()">
-        ♻ Reset to Zero
-      </button>
 
     </div>
 

@@ -10,6 +10,8 @@
    KITCHEN REALTIME EVENT LISTENER
    ========================================================= */
 
+const kitchenOrderStatusUpdatesInProgress = new Set();
+
 window.addEventListener(
   'tux-orders-realtime-updated',
   async function () {
@@ -482,14 +484,15 @@ function renderKitchenBoard() {
      * PERMISSIONS
      */
 
-    const doneBtnDisabled =
-      ord.status === 'done'
-        ? 'opacity:0.5; pointer-events:none;'
-        : '';
+    const statusActionDisabled =
+      ord.status !== 'preparing' ||
+      kitchenOrderStatusUpdatesInProgress.has(
+        String(ord.supabaseId || '')
+      );
 
-    const cancelBtnDisabled =
-      ord.status === 'cancelled'
-        ? 'opacity:0.5; pointer-events:none;'
+    const statusActionDisabledStyle =
+      statusActionDisabled
+        ? 'opacity:0.5; cursor:not-allowed;'
         : '';
 
     const relativeTime =
@@ -692,16 +695,16 @@ function renderKitchenBoard() {
 
           <button
             class="oc-btn btn-done"
-            style="${doneBtnDisabled}"
-            ${ord.status === 'done' ? 'disabled' : ''}
+            style="${statusActionDisabledStyle}"
+            ${statusActionDisabled ? 'disabled' : ''}
             onclick="updateOrderStatus(${index}, 'done')">
             Done
           </button>
 
           <button
             class="oc-btn btn-k-cancel"
-            style="${cancelBtnDisabled}"
-            ${ord.status === 'cancelled' ? 'disabled' : ''}
+            style="${statusActionDisabledStyle}"
+            ${statusActionDisabled ? 'disabled' : ''}
             onclick="updateOrderStatus(${index}, 'cancelled')">
             Cancel
           </button>
@@ -777,7 +780,6 @@ async function updateOrderStatus(index, newStatus) {
     ===================================================== */
 
     const allowedStatuses = [
-        'preparing',
         'done',
         'cancelled'
     ];
@@ -798,36 +800,41 @@ async function updateOrderStatus(index, newStatus) {
         return;
     }
 
+    if (ord.status !== 'preparing') {
+        alert(
+            'This order was already marked Done or Cancelled and cannot be changed again.'
+        );
+        return;
+    }
 
-    /* =====================================================
-       STOCK TRANSITIONS
-    ===================================================== */
-
-    let stockAction = null;
-
-    // Preparing → Done
-    // Cancelled → Done
+    const orderStatusUpdateKey = String(ord.supabaseId);
 
     if (
-        newStatus === 'done' &&
-        ord.status !== 'done'
+        kitchenOrderStatusUpdatesInProgress.has(
+            orderStatusUpdateKey
+        )
     ) {
-
-        stockAction = 'deduct';
-
+        return;
     }
 
+    kitchenOrderStatusUpdatesInProgress.add(
+        orderStatusUpdateKey
+    );
 
-    // Done → Cancelled
+    renderKitchenBoard();
 
-    else if (
-        ord.status === 'done' &&
-        newStatus === 'cancelled'
-    ) {
+    const previousStatus = ord.status;
 
-        stockAction = 'restore';
+    try {
 
-    }
+    /* =====================================================
+       STOCK TRANSITION
+    ===================================================== */
+
+    const stockAction =
+        newStatus === 'done'
+            ? 'deduct'
+            : null;
 
 
     /* =====================================================
@@ -955,11 +962,21 @@ async function updateOrderStatus(index, newStatus) {
         'TUX POS — Order status updated:',
         {
             order: ord.orderNum,
-            previousStatus: ord.status,
+            previousStatus: previousStatus,
             newStatus: updatedOrder.status,
             stockAction: stockAction
         }
     );
+
+    } finally {
+        kitchenOrderStatusUpdatesInProgress.delete(
+            orderStatusUpdateKey
+        );
+
+        if (typeof renderKitchenBoard === 'function') {
+            renderKitchenBoard();
+        }
+    }
 
 }
 
@@ -1158,11 +1175,6 @@ async function printKitchenOrder(
      PAYMENT INFORMATION
      ========================================================= */
 
-  const paymentMethod =
-    typeof getKitchenPaymentMethod === 'function'
-      ? getKitchenPaymentMethod(ord)
-      : 'Not specified';
-
   const workerName =
     ord.staffName ||
     ord.staff_name ||
@@ -1253,6 +1265,36 @@ async function printKitchenOrder(
   items.forEach(function (item) {
 
     const itemName = item.name || 'Item';
+    const itemNotePrefix = String(itemName) + ' (';
+    const orderItemNotes = note
+      .split(/\r?\n/)
+      .map(function (orderNote) {
+        return orderNote.trim();
+      })
+      .filter(function (orderNote) {
+        return (
+          orderNote.startsWith(itemNotePrefix) &&
+          orderNote.endsWith(')')
+        );
+      })
+      .map(function (orderNote) {
+        return orderNote.slice(itemNotePrefix.length, -1);
+      });
+    const directItemNotes = Array.isArray(item.notes)
+      ? item.notes.map(function (itemNote) {
+          return String(itemNote).trim();
+        }).filter(Boolean)
+      : [];
+    const itemNotes = directItemNotes.length > 0
+      ? directItemNotes
+      : orderItemNotes;
+    const itemNotesHtml = itemNotes.length > 0
+      ? `
+        <span style="font-size:0.9em;font-weight:600;">
+          (${escape(itemNotes.join(', '))})
+        </span>
+      `
+      : '';
 
     const quantity = Number(
       item.qty ??
@@ -1268,7 +1310,7 @@ async function printKitchenOrder(
 
     itemsHTML += `
       <tr>
-        <td>${escape(itemName)}</td>
+        <td>${escape(itemName)}${itemNotesHtml}</td>
         <td class="numeric">${quantity}</td>
         <td class="numeric">${money(price)}</td>
         <td class="numeric">${money(lineTotal)}</td>
@@ -1528,13 +1570,6 @@ const menuImagePath =
           margin-top: 10px;
         }
 
-        .note-box {
-          border: 1px dashed #333;
-          padding: 8px;
-          margin-top: 10px;
-          overflow-wrap: anywhere;
-        }
-
         .footer,
         .qr-section,
         .menu-section {
@@ -1561,8 +1596,7 @@ const menuImagePath =
           }
 
           table,
-          .summary-row,
-          .note-box {
+          .summary-row {
             break-inside: avoid;
           }
         }
@@ -1619,11 +1653,6 @@ const menuImagePath =
       </div>
 
       ${deliveryCustomerPrintHtml}
-
-      <div class="info-row">
-        <span>Payment Method</span>
-        <span>${escape(paymentMethod)}</span>
-      </div>
 
       <div class="divider"></div>
 
@@ -1688,27 +1717,6 @@ const menuImagePath =
         <span>Paid by InstaPay</span>
         <strong>${money(instaPaid)}</strong>
       </div>
-
-      <div class="summary-row">
-        <span>Cash Received</span>
-        <strong>Not recorded</strong>
-      </div>
-
-      <div class="summary-row">
-        <span>Change</span>
-        <strong>Not recorded</strong>
-      </div>
-
-      ${
-        note
-          ? `
-            <div class="note-box">
-              <strong>ORDER NOTE</strong>
-              <div>${escape(note)}</div>
-            </div>
-          `
-          : ''
-      }
 
       <div class="footer">
         Thank you for ordering from TUX!

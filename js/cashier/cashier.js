@@ -117,7 +117,7 @@ function menuCardHtml(category, item, idx, extraStyle) {
       data-category="${escapeHtmlPw(category)}"
       style="${extraStyle || ''}"
       data-name="${safeName}"
-      onclick="addItem(this.dataset.name, ${safePrice})"
+      onclick="addItem(this.dataset.name, ${safePrice}, this.dataset.category)"
     >
       <span class="item-name">${safeName}</span>
       <span class="item-price">${safePrice.toFixed(2)} LE</span>
@@ -177,6 +177,7 @@ function renderMenu() {
 
       <div
         class="menu-grid"
+        data-category="${escapeHtmlPw(category)}"
         style="grid-template-columns: repeat(${columns}, 1fr);"
       >
     `;
@@ -209,6 +210,7 @@ function renderMenu() {
 
     <div
       class="menu-grid"
+      data-category="hawawshi"
       style="grid-template-columns: repeat(2, 1fr);"
     >
   `;
@@ -228,6 +230,7 @@ function renderMenu() {
 
     <div
       class="menu-grid"
+      data-category="drinks"
       style="grid-template-columns: repeat(2, 1fr);"
     >
   `;
@@ -302,7 +305,7 @@ function renderExtras() {
         class="item-card category-extras"
         data-category="extras"
         data-name="${safeName}"
-        onclick="addItem(this.dataset.name, ${safePrice})"
+        onclick="addItem(this.dataset.name, ${safePrice}, this.dataset.category)"
       >
         <span class="item-name">${safeName}</span>
         <span class="item-price">${safePrice.toFixed(2)} LE</span>
@@ -670,7 +673,7 @@ async function addNewMenuItem() {
    CURRENT ORDER
    ========================================================= */
 
-function addItem(name, price) {
+function addItem(name, price, category) {
   if (blockTuxPosCashierMutation('add items to the order')) {
     return;
   }
@@ -684,14 +687,46 @@ function addItem(name, price) {
 
   if (existing) {
     existing.qty += 1;
+    existing.category = existing.category || category;
   } else {
     currentOrder.push({
       name: name,
       price: price,
-      qty: 1
+      qty: 1,
+      category: category
     });
   }
 
+  updateOrderUI();
+}
+
+async function addItemNote(index) {
+  if (blockTuxPosCashierMutation('add notes to order items')) {
+    return;
+  }
+
+  if (!requireStaffLogin()) return;
+
+  const item = currentOrder[index];
+  if (!item) return;
+
+  const note = await tuxPrompt(
+    'Add item note',
+    'Enter a note for ' + item.name + ':',
+    '',
+    {
+      placeholder: 'e.g. no tomato',
+      confirmText: 'Add note'
+    }
+  );
+
+  if (note === null || !note.trim()) return;
+
+  if (!Array.isArray(item.notes)) {
+    item.notes = [];
+  }
+
+  item.notes.push(note.trim());
   updateOrderUI();
 }
 
@@ -772,14 +807,34 @@ function updateOrderUI() {
     const itemTotal = item.price * item.qty;
     total += itemTotal;
 
+    const itemNotes = Array.isArray(item.notes)
+      ? item.notes.filter(function (note) {
+          return String(note).trim() !== '';
+        })
+      : [];
+
     html += `
       <div class="cart-item">
-        <span
+        <div
           class="cart-item-name"
-          title="${escapeHtmlPw(item.name)}"
+          style="width:40%;min-width:0;overflow:visible;white-space:normal;"
         >
-          ${escapeHtmlPw(item.name)}
-        </span>
+          <div title="${escapeHtmlPw(item.name)}" style="overflow-wrap:anywhere;">
+            ${escapeHtmlPw(item.name)}
+          </div>
+          ${itemNotes.length > 0
+            ? `
+              <div style="margin-top:3px;color:#f1c40f;font-size:10px;font-weight:600;overflow-wrap:anywhere;">
+                (${itemNotes.map(escapeHtmlPw).join(', ')})
+              </div>
+            `
+            : ''}
+          <button
+            type="button"
+            onclick="addItemNote(${index})"
+            style="margin-top:4px;padding:2px 5px;background:#34495e;border:1px solid #526a82;border-radius:4px;color:#fff;font-size:9px;cursor:pointer;"
+          >+ Add note</button>
+        </div>
 
         <div class="cart-item-qty">
           <div class="qty-controls">
@@ -869,12 +924,163 @@ function calcRemaining() {
       : '#ff4757';
 }
 
+let cashierCustomerSuggestionsPromise = null;
+let cashierCustomerSuggestions = [];
+
+async function loadCashierCustomerSuggestions() {
+    if (typeof supabaseClient === 'undefined' || !supabaseClient) {
+        throw new Error('Supabase client is unavailable.');
+    }
+
+    const [customersResult, ordersResult] = await Promise.all([
+        supabaseClient
+            .from('customers')
+            .select('name, phone, address')
+            .order('created_at', { ascending: false })
+            .limit(500),
+        supabaseClient
+            .from('orders')
+            .select('customer_name, customer_phone, customer_address')
+            .order('created_at', { ascending: false })
+            .limit(500)
+    ]);
+
+    if (customersResult.error) {
+        console.warn(
+            'TUX POS — Saved customer suggestions unavailable:',
+            customersResult.error
+        );
+    }
+
+    if (ordersResult.error) {
+        console.warn(
+            'TUX POS — Order customer suggestions unavailable:',
+            ordersResult.error
+        );
+    }
+
+    if (customersResult.error && ordersResult.error) {
+        throw new Error('Customer suggestions could not be loaded.');
+    }
+
+    const suggestionsByKey = new Map();
+    const records = [
+        ...(Array.isArray(customersResult.data) ? customersResult.data : [])
+            .map(customer => ({
+                name: customer.name,
+                phone: customer.phone,
+                address: customer.address
+            })),
+        ...(Array.isArray(ordersResult.data) ? ordersResult.data : [])
+            .map(order => ({
+                name: order.customer_name,
+                phone: order.customer_phone,
+                address: order.customer_address
+            }))
+    ];
+
+    records.forEach(customer => {
+        const name = String(customer.name || '').trim();
+        const phone = String(customer.phone || '').trim();
+        const address = String(customer.address || '').trim();
+
+        if (!name) return;
+
+        const normalizedPhone = phone.replace(/\D/g, '');
+        const key = normalizedPhone
+            ? `phone:${normalizedPhone}`
+            : `name:${name.toLowerCase()}`;
+        const existing = suggestionsByKey.get(key);
+
+        if (existing) {
+            if (!existing.phone) existing.phone = phone;
+            if (!existing.address) existing.address = address;
+            return;
+        }
+
+        suggestionsByKey.set(key, { name, phone, address });
+    });
+
+    return Array.from(suggestionsByKey.values());
+}
+
+function setupOrderCustomerAutocomplete() {
+    const nameInput = document.getElementById('orderCustomerName');
+    const phoneInput = document.getElementById('orderCustomerPhone');
+    const addressInput = document.getElementById('orderCustomerAddress');
+    const datalist = document.getElementById('orderCustomerSuggestions');
+
+    if (!nameInput || !phoneInput || !addressInput || !datalist) return;
+
+    if (phoneInput.dataset.customerSuggestionsBound !== 'true') {
+        phoneInput.addEventListener('input', () => {
+            const enteredPhone = phoneInput.value.replace(/\D/g, '');
+            if (!enteredPhone) return;
+
+            const selectedCustomer = cashierCustomerSuggestions.find(customer =>
+                customer.phone.replace(/\D/g, '') === enteredPhone
+            );
+
+            if (!selectedCustomer) return;
+
+            nameInput.value = selectedCustomer.name;
+            addressInput.value = selectedCustomer.address;
+        });
+
+        phoneInput.dataset.customerSuggestionsBound = 'true';
+    }
+
+    if (!cashierCustomerSuggestionsPromise) {
+        cashierCustomerSuggestionsPromise =
+            loadCashierCustomerSuggestions();
+    }
+
+    cashierCustomerSuggestionsPromise
+        .then(suggestions => {
+            cashierCustomerSuggestions = suggestions;
+            datalist.innerHTML = '';
+            suggestions.forEach(customer => {
+                if (!customer.phone) return;
+
+                const option = document.createElement('option');
+                option.value = customer.phone;
+                option.label = customer.address
+                    ? `${customer.name} | ${customer.address}`
+                    : customer.name;
+                datalist.appendChild(option);
+            });
+        })
+        .catch(error => {
+            cashierCustomerSuggestionsPromise = null;
+            console.warn(
+                'TUX POS — Customer autocomplete is unavailable:',
+                error
+            );
+        });
+}
+
+function refreshCashierCustomerSuggestions() {
+    cashierCustomerSuggestionsPromise = null;
+
+    const deliveryCheckbox =
+        document.getElementById('isDeliveryOrder');
+
+    if (deliveryCheckbox?.checked) {
+        setupOrderCustomerAutocomplete();
+    }
+}
+
+window.refreshCashierCustomerSuggestions =
+    refreshCashierCustomerSuggestions;
+
 function toggleDeliveryCustomerFields() {
 
     const checkbox = document.getElementById('isDeliveryOrder');
     const fields = document.getElementById('deliveryCustomerFields');
 
     if (!checkbox || !fields) return;
+
+    setupOrderCustomerAutocomplete();
 
     fields.style.display = checkbox.checked
         ? 'flex'
@@ -902,19 +1108,6 @@ function clearOrder() {
   // Clear current order items
   currentOrder = [];
 
-  // Clear the current order note and its display
-  if (typeof clearCurrentOrderNote === 'function') {
-    clearCurrentOrderNote();
-  } else {
-    currentOrderNote = '';
-
-    const noteDisplay = document.getElementById('currentOrderNoteDisplay');
-
-    if (noteDisplay) {
-      noteDisplay.textContent = '';
-    }
-  }
-
   // Reset payment fields
   const cash = document.getElementById('cashPaid');
   const insta = document.getElementById('instaPaid');
@@ -925,6 +1118,23 @@ function clearOrder() {
   if (insta) insta.value = 0;
   if (visa) visa.value = 0;
   if (discount) discount.value = 0;
+
+  [
+    'orderCustomerName',
+    'orderCustomerPhone',
+    'orderCustomerAddress',
+    'sendOrderWhatsApp'
+  ].forEach(id => {
+    const input = document.getElementById(id);
+
+    if (input) {
+      if (input.type === 'checkbox') {
+        input.checked = false;
+      } else {
+        input.value = '';
+      }
+    }
+  });
 
   // Refresh cashier UI
   updateOrderUI();
@@ -954,7 +1164,58 @@ function clearOrder() {
 
 
 
+function isMobileOrTabletDevice() {
+    const userAgent = String(navigator.userAgent || '');
+
+    return (
+        /Android|iPhone|iPad|iPod|Mobile|Tablet|Windows Phone/i.test(
+            userAgent
+        ) ||
+        (
+            navigator.platform === 'MacIntel' &&
+            Number(navigator.maxTouchPoints) > 1
+        )
+    );
+}
+
+
+let isSendingOrder = false;
+
+
 async function sendOrder() {
+    if (isSendingOrder) {
+        return;
+    }
+
+    isSendingOrder = true;
+
+    let sendButton = null;
+    let wasDisabled = false;
+
+    try {
+        sendButton = document.querySelector(
+            'button[onclick="sendOrder()"]'
+        );
+        wasDisabled = sendButton
+            ? sendButton.disabled
+            : false;
+
+        if (sendButton) {
+            sendButton.disabled = true;
+        }
+
+        await sendOrderOnce();
+    } finally {
+        isSendingOrder = false;
+
+        if (sendButton) {
+            sendButton.disabled = wasDisabled;
+        }
+    }
+}
+
+
+async function sendOrderOnce() {
 
     // Admin and Tux Admin are allowed to send orders.
     if (!requireActiveShift()) return;
@@ -1028,14 +1289,17 @@ async function sendOrder() {
     const isDeliveryOrder =
         document.getElementById('isDeliveryOrder')?.checked || false;
 
+    const sendOrderWhatsApp =
+        document.getElementById('sendOrderWhatsApp')?.checked || false;
+
     const customerName =
-        document.getElementById('customerName')?.value.trim() || '';
+        document.getElementById('orderCustomerName')?.value.trim() || '';
 
     const customerPhone =
-        document.getElementById('customerPhone')?.value.trim() || '';
+        document.getElementById('orderCustomerPhone')?.value.trim() || '';
 
     const customerAddress =
-        document.getElementById('customerAddress')?.value.trim() || '';
+        document.getElementById('orderCustomerAddress')?.value.trim() || '';
 
     if (isDeliveryOrder) {
 
@@ -1044,6 +1308,24 @@ async function sendOrder() {
             return;
         }
 
+    }
+
+    if (sendOrderWhatsApp) {
+        const whatsappDigits = customerPhone.replace(/\D/g, '');
+
+        if (!isDeliveryOrder || !customerName || !customerAddress) {
+            alert(
+                'Please enter the delivery customer name, phone number, and address before sending on WhatsApp.'
+            );
+            return;
+        }
+
+        if (whatsappDigits.length < 7 || whatsappDigits.length > 15) {
+            alert(
+                'Please enter a valid WhatsApp number with country code.'
+            );
+            return;
+        }
     }
 
     if (
@@ -1105,62 +1387,66 @@ async function sendOrder() {
         return;
     }
 
-    /* =====================================================
-       STEP 2 — VALIDATE EXTRA QUANTITIES
-       ===================================================== */
-
     let totalSandwichesCount = 0;
-    let totalExtrasWithCondition = 0;
+    let totalFriesExtrasCount = 0;
 
     currentOrder.forEach(function (item) {
-
-        const n =
-            String(item.name || '').toLowerCase();
+        const itemName =
+            String(item.name || '').trim().toLowerCase();
 
         if (
-            n.includes('smashed') ||
-            n.includes('tuxify') ||
-            n.includes('hawawshi') ||
-            n.includes('double double') ||
-            n.includes('single double') ||
-            n.includes('quad') ||
-            n.includes('johnny') ||
-            n.includes('twowawshi')
+            itemName.includes('smashed') ||
+            itemName.includes('tuxify') ||
+            itemName.includes('hawawshi') ||
+            itemName.includes('double double') ||
+            itemName.includes('single double') ||
+            itemName.includes('quad') ||
+            itemName.includes('johnny') ||
+            itemName.includes('twowawshi')
         ) {
-            totalSandwichesCount +=
-                Number(item.qty || 0);
+            totalSandwichesCount += Number(item.qty || 0);
         }
 
         if (
-            n.includes('extra wedges') ||
-            n.includes('extra tux fries') ||
-            n.includes('extra doppy fries')
+            String(item.category || '').trim().toLowerCase() === 'fries' &&
+            itemName.startsWith('extra')
         ) {
-            totalExtrasWithCondition +=
-                Number(item.qty || 0);
+            totalFriesExtrasCount += Number(item.qty || 0);
         }
-
     });
 
-    if (
-        totalExtrasWithCondition >
-        totalSandwichesCount
-    ) {
+    if (totalFriesExtrasCount > totalSandwichesCount) {
         alert(
             'Warning: Extra items (Wedges, Tux Fries, Doppy Fries) cannot exceed the number of sandwiches in the order!'
         );
-
         return;
     }
 
+    let whatsappWindow = null;
+
+    if (sendOrderWhatsApp) {
+        whatsappWindow = window.open('about:blank', '_blank');
+
+        if (!whatsappWindow) {
+            alert(
+                'Please allow pop-ups for this site to open WhatsApp, then try sending the order again.'
+            );
+            return;
+        }
+    }
+
     /* =====================================================
-       STEP 3 — RESTORE ORDER NUMBER
+       STEP 2 — RESTORE ORDER NUMBER
        ===================================================== */
 
     const counterRestored =
         await restoreOrderCounterForCurrentShift();
 
     if (!counterRestored) {
+
+        if (whatsappWindow && !whatsappWindow.closed) {
+            whatsappWindow.close();
+        }
 
         alert(
             'Could not verify the next order number from Supabase. ' +
@@ -1172,7 +1458,7 @@ async function sendOrder() {
     }
 
     /* =====================================================
-       STEP 4 — PREPARE ORDER
+       STEP 3 — PREPARE ORDER
        ===================================================== */
 
     const currentWorker =
@@ -1210,8 +1496,8 @@ async function sendOrder() {
         discount: disc,
         deliveryFee: deliveryFee,
         isDeliveryOrder: isDeliveryOrder,
-        customerName: isDeliveryOrder ? customerName : '',
-        customerPhone: isDeliveryOrder ? customerPhone : '',
+        customerName: customerName,
+        customerPhone: customerPhone,
         customerAddress: isDeliveryOrder ? customerAddress : '',
 
         orderNum: orderCounter++,
@@ -1231,17 +1517,12 @@ async function sendOrder() {
                 id: worker.id,
                 name: worker.name
             };
-        }),
-
-        note:
-            typeof currentOrderNote === 'string'
-                ? currentOrderNote.trim()
-                : ''
+        })
 
     };
 
     /* =====================================================
-       STEP 5 — SAVE TO SUPABASE
+       STEP 4 — SAVE TO SUPABASE
        ===================================================== */
 
     let savedOrder;
@@ -1260,6 +1541,10 @@ async function sendOrder() {
 
         orderCounter--;
 
+        if (whatsappWindow && !whatsappWindow.closed) {
+            whatsappWindow.close();
+        }
+
         alert(
             'Failed to send the order to the kitchen. Please try again.'
         );
@@ -1272,15 +1557,27 @@ async function sendOrder() {
 
         orderCounter--;
 
+        if (whatsappWindow && !whatsappWindow.closed) {
+            whatsappWindow.close();
+        }
+
         return;
 
     }
 
     /* =====================================================
-       STEP 6 — UPDATE LOCAL ORDER LISTS
+       STEP 5 — UPDATE LOCAL ORDER LISTS
        ===================================================== */
 
     orderData.supabaseId = savedOrder.id;
+
+    let whatsappOpened = false;
+
+    if (whatsappWindow && !whatsappWindow.closed) {
+        whatsappWindow.location.href =
+            buildWhatsAppOrderUrl(orderData);
+        whatsappOpened = true;
+    }
 
     kitchenOrders.unshift(orderData);
     completedSales.unshift(orderData);
@@ -1288,22 +1585,29 @@ async function sendOrder() {
     renderSalesReport();
     saveCurrentShiftData();
 
-    if (typeof printKitchenOrder === 'function') {
-        await printKitchenOrder(0, 2, true);
-    } else {
-        console.error(
-            'Kitchen order printing is unavailable.'
-        );
+    if (!isMobileOrTabletDevice()) {
+        if (typeof printKitchenOrder === 'function') {
+            await printKitchenOrder(0, 2, true);
+        } else {
+            console.error(
+                'Kitchen order printing is unavailable.'
+            );
+        }
     }
 
     alert(
         'Order #' +
         orderData.orderNum +
-        ' sent to kitchen successfully!'
+        ' sent to kitchen successfully!' +
+        (whatsappOpened
+            ? '\nWhatsApp opened with the order message ready to send.'
+            : sendOrderWhatsApp
+                ? '\nCould not open WhatsApp. The order was still sent to the kitchen.'
+            : '')
     );
 
     /* =====================================================
-       STEP 7 — CLEAR CURRENT ORDER AND NOTE
+       STEP 6 — CLEAR CURRENT ORDER AND NOTE
        ===================================================== */
 
     clearOrder();
@@ -1338,10 +1642,6 @@ async function sendOrder() {
         }
 
     });
-
-    if (typeof clearCurrentOrderNote === 'function') {
-        clearCurrentOrderNote();
-    }
 
 }
 
@@ -1908,102 +2208,59 @@ function renderGamiyaView() {
 }
 
 /* =========================================================
-   WHATSAPP
+   WHATSAPP ORDER MESSAGE
    ========================================================= */
 
-function sendToWhatsApp() {
-  if (blockTuxPosCashierMutation('send orders through WhatsApp')) {
-    return;
-  }
+function buildWhatsAppOrderUrl(order) {
+  const phone = String(order.customerPhone || '').replace(/\D/g, '');
+  const messageLines = [
+    'TUX Restaurant',
+    'Tel: 01151960048',
+    '',
+    'Thank you for choosing TUX! Your order is currently being prepared.',
+    '',
+    `Order No.: ${order.orderNum}`,
+    `Customer: ${order.customerName}`,
+    `Phone: ${order.customerPhone}`,
+    `Delivery address: ${order.customerAddress}`,
+    '',
+    'Order Details:'
+  ];
 
-  if (!requireStaffLogin()) return;
+  (Array.isArray(order.items) ? order.items : []).forEach(function (item) {
+    const itemTotal =
+      Number(item.price || 0) * Number(item.qty || 0);
 
-  if (!Array.isArray(currentOrder) || currentOrder.length === 0) {
-    alert('Order is empty!');
-    return;
-  }
+    messageLines.push(
+      `- ${item.qty}x ${item.name} = ${itemTotal.toFixed(2)} EGP`
+    );
 
-  const phoneInput =
-    document.getElementById('whatsappNumber');
+    if (Array.isArray(item.notes)) {
+      item.notes
+        .filter(note => String(note).trim() !== '')
+        .forEach(note => messageLines.push(`  Note: ${note}`));
+    }
 
-  if (!phoneInput) {
-    alert('WhatsApp number field could not be found.');
-    return;
-  }
-
-  const phone = phoneInput.value.trim();
-
-  if (!phone) {
-    alert('Please enter WhatsApp number first!');
-    return;
-  }
-
-  const cleanPhone = phone.replace(/[^\d]/g, '');
-
-  const total =
-    document.getElementById('grandTotal')?.innerText || '0.00';
-
-  const now = new Date();
-
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-
-  let hours = now.getHours();
-
-  const minutes =
-    String(now.getMinutes()).padStart(2, '0');
-
-  const ampm = hours >= 12 ? 'PM' : 'AM';
-
-  hours = hours % 12 || 12;
-
-  const time =
-    `${String(hours).padStart(2, '0')}:${minutes} ${ampm}`;
-
-  const dateTime =
-    `${year}-${month}-${day} ${time}`;
-
-  let msg =
-    `TUX Restaurant
-Tel: 01151960048
-
-Thank you for choosing TUX! Your order is currently being prepared.
-
-Order No.: ${orderCounter}
-Date & Time: ${dateTime}
-
-Order Details:
-`;
-
-  currentOrder.forEach(function (item) {
-    const itemTotal = item.price * item.qty;
-
-    msg +=
-      `- ${item.qty}x ${item.name} = ${itemTotal.toFixed(0)} EGP\n`;
-
-    if (item.extras && Array.isArray(item.extras)) {
+    if (Array.isArray(item.extras)) {
       item.extras.forEach(function (extra) {
         const extraName =
           extra.name || extra.title || 'Extra';
+        const extraPrice = Number(extra.price || 0);
 
-        const extraPrice =
-          Number(extra.price || 0);
-
-        msg +=
-          `  + ${extraName} = ${extraPrice.toFixed(0)} EGP\n`;
+        messageLines.push(
+          `  + ${extraName} = ${extraPrice.toFixed(2)} EGP`
+        );
       });
     }
   });
 
-  msg +=
-    `
-Total: ${total} EGP
+  messageLines.push(
+    '',
+    `Delivery fee: ${Number(order.deliveryFee || 0).toFixed(2)} EGP`,
+    `Total: ${Number(order.total || 0).toFixed(2)} EGP`,
+    '',
+    'We appreciate your order and hope you enjoy your meal!'
+  );
 
-We appreciate your order and hope you enjoy your meal!`;
-
-  const whatsappUrl =
-    `whatsapp://send?phone=${cleanPhone}&text=${encodeURIComponent(msg)}`;
-
-  window.location.href = whatsappUrl;
+  return `https://wa.me/${phone}?text=${encodeURIComponent(messageLines.join('\n'))}`;
 }

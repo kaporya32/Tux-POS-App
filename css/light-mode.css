@@ -1,7 +1,45 @@
 /* =========================================================
-   TUX POS — LIGHT MODE
-   SCOPE: NAVBAR + CASHIER ONLY
+   TUX POS — APPLICATION-WIDE LIGHT MODE
    ========================================================= */
+
+html[data-theme="light"] {
+  color-scheme: light;
+
+  --tux-bg: #f1f5f9;
+  --tux-bg-deep: #e9eff6;
+  --tux-panel: #ffffff;
+  --tux-panel-2: #f8fafc;
+  --tux-card: #ffffff;
+  --tux-card-hover: #edf2f7;
+  --tux-input: #ffffff;
+
+  --tux-border: #d5dce5;
+  --tux-border-light: #c2ccd8;
+  --tux-border-soft: #e2e8f0;
+
+  --tux-text: #17202b;
+  --tux-text-soft: #334155;
+  --tux-muted: #475569;
+  --tux-muted-dark: #475569;
+
+  --tux-yellow: #8a6400;
+  --tux-yellow-hover: #745400;
+  --tux-green: #16803c;
+  --tux-green-dark: #1f7a3a;
+  --tux-blue: #2563a6;
+  --tux-blue-hover: #1d4f87;
+  --tux-purple: #7044bd;
+
+  --tux-shadow: rgba(15, 23, 42, 0.08);
+  --tux-shadow-heavy: rgba(15, 23, 42, 0.16);
+
+  --text-color: var(--tux-text);
+  --card-bg: var(--tux-panel);
+  --border-color: var(--tux-border);
+  --input-bg: var(--tux-input);
+  --table-header-bg: #edf2f7;
+  --table-hover-bg: #f1f5f9;
+}
 
 /* ---------------------------------------------------------
    NAVBAR VARIABLES
@@ -56,7 +94,7 @@
 
 .top-nav[data-theme="light"] .nav-clock,
 .top-nav[data-theme="light"] .shift-status {
-  color: #586577;
+  color: #475569;
 }
 
 .top-nav[data-theme="light"] .staff-login-box {
@@ -95,10 +133,10 @@
   --tux-border-soft: #e2e8f0;
 
   --tux-text: #17202b;
-  --tux-text-soft: #465365;
+  --tux-text-soft: #334155;
 
-  --tux-muted: #586577;
-  --tux-muted-dark: #64748b;
+  --tux-muted: #475569;
+  --tux-muted-dark: #475569;
 
   --tux-shadow: rgba(15, 23, 42, 0.07);
   --tux-shadow-heavy: rgba(15, 23, 42, 0.14);
@@ -226,7 +264,7 @@
 }
 
 #cashier-view[data-theme="light"] .cart-table-header {
-  color: #586577;
+  color: #475569;
   border-bottom-color: #d5dce5;
 }
 #cashier-view[data-theme="light"] .cart-item {
@@ -252,25 +290,21 @@
 #cashier-view[data-theme="light"] .payments label {
   color: #465365;
 }
-#cashier-view[data-theme="light"] .payments input,
-#cashier-view[data-theme="light"] .whatsapp-input {
+#cashier-view[data-theme="light"] .payments input {
   background: #ffffff;
   border-color: #cbd5e1;
   color: #17202b;
 }
-#cashier-view[data-theme="light"] .payments input::placeholder,
-#cashier-view[data-theme="light"] .whatsapp-input::placeholder {
+#cashier-view[data-theme="light"] .payments input::placeholder {
   color: #7b8797;
 }
-#cashier-view[data-theme="light"] .payments input:focus,
-#cashier-view[data-theme="light"] .whatsapp-input:focus {
+#cashier-view[data-theme="light"] .payments input:focus {
   border-color: var(--tux-red);
 }
 /* General Cashier text */
 #cashier-view[data-theme="light"] .cart-box,
 #cashier-view[data-theme="light"] .total-box,
 #cashier-view[data-theme="light"] .payments,
-#cashier-view[data-theme="light"] .whatsapp-row,
 #cashier-view[data-theme="light"] .bottom-tools {
   color: #17202b;
 }
@@ -310,9 +344,274 @@
 #cashier-view[data-theme="light"] #diffText {
   color: #465365;
 }
+
+/* ---------------------------------------------------------
+   APPLICATION-WIDE LIGHT SURFACES
+   --------------------------------------------------------- */
+
+html[data-theme="light"] body {
+  background: var(--tux-bg);
+  color: var(--tux-text);
+}
+
+html[data-theme="light"] .view-section {
+  color: var(--tux-text);
+}
+
+html[data-theme="light"] .kds-container,
+html[data-theme="light"] .order-card,
+html[data-theme="light"] .panel-box,
+html[data-theme="light"] .shift-history-card,
+html[data-theme="light"] .stat-card,
+html[data-theme="light"] .customer-stat-card,
+html[data-theme="light"] .customer-form-container,
+html[data-theme="light"] .customer-order-card,
+html[data-theme="light"] .customers-table {
+  background-color: var(--tux-panel);
+  border-color: var(--tux-border);
+  color: var(--tux-text);
+}
+
+html[data-theme="light"] .oc-item-row,
+html[data-theme="light"] .customers-table th {
+  background-color: var(--tux-panel-2);
+  border-color: var(--tux-border);
+  color: var(--tux-text);
+}
+
+html[data-theme="light"] table,
+html[data-theme="light"] th,
+html[data-theme="light"] td {
+  border-color: var(--tux-border);
+  color: var(--tux-text);
+}
+
+html[data-theme="light"] .stock-table th,
+html[data-theme="light"] .expenses-table th,
+html[data-theme="light"] .settings-table th,
+html[data-theme="light"] .workers-table th,
+html[data-theme="light"] .worker-summary-table th {
+  background: #e8edf4 !important;
+  border-color: #c8d2df;
+  color: #684b00 !important;
+}
+
+html[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="button"]):not([type="submit"]),
+html[data-theme="light"] textarea,
+html[data-theme="light"] select {
+  background-color: var(--tux-input) !important;
+  border-color: var(--tux-border-light) !important;
+  color: var(--tux-text) !important;
+}
+
+html[data-theme="light"] input::placeholder,
+html[data-theme="light"] textarea::placeholder {
+  color: var(--tux-muted) !important;
+  opacity: 1;
+}
+
+html[data-theme="light"] .customers-header p,
+html[data-theme="light"] .customer-profile-header p,
+html[data-theme="light"] .customer-order-header small,
+html[data-theme="light"] .customer-empty,
+html[data-theme="light"] .staff-modal-info,
+html[data-theme="light"] .shift-status,
+html[data-theme="light"] .nav-clock {
+  color: var(--tux-muted);
+}
+
+html[data-theme="light"] .customers-header p,
+html[data-theme="light"] .customer-stat-card span,
+html[data-theme="light"] .customer-empty {
+  opacity: 1;
+}
+
+html[data-theme="light"] small {
+  color: var(--tux-muted);
+}
+
+html[data-theme="light"] .category-color-row {
+  background: var(--tux-panel-2);
+  border-color: var(--tux-border);
+}
+
+html[data-theme="light"] .category-color-info strong {
+  color: var(--tux-text);
+}
+
+html[data-theme="light"] .category-color-info span,
+html[data-theme="light"] .category-color-controls label {
+  color: var(--tux-text-soft);
+}
+
+html[data-theme="light"] .category-color-controls input[type="color"] {
+  background: var(--tux-panel);
+  border-color: var(--tux-border);
+}
+
+html[data-theme="light"] .staff-password-input {
+  color: var(--tux-text);
+}
+
+html[data-theme="light"] .customer-order-status.completed {
+  background: #e5f5eb;
+  color: #176b36;
+}
+
+html[data-theme="light"] .customer-order-status.pending {
+  background: #fff3cd;
+  color: #765600;
+}
+
+html[data-theme="light"] #expenses-view > .panel-box > div {
+  background-color: var(--tux-panel) !important;
+  border-color: var(--tux-border) !important;
+  color: var(--tux-text) !important;
+}
+
+html[data-theme="light"] #expenses-view h3,
+html[data-theme="light"] #stock-view h2 {
+  color: #765600 !important;
+}
+
+html[data-theme="light"] #expenses-view #expenseShiftNotice {
+  background: #fff8df !important;
+  color: #475569 !important;
+}
+
+html[data-theme="light"] #tuxThemeToggle {
+  background: #f1f5f9 !important;
+  border-color: var(--tux-border) !important;
+  color: var(--tux-text) !important;
+}
+
+html[data-theme="light"] .tux-alert-box {
+  background: #ffffff;
+  color: var(--tux-text);
+  box-shadow: 0 25px 80px rgba(15, 23, 42, 0.25);
+}
+
+html[data-theme="light"] .tux-alert-box h3 {
+  color: #765600;
+}
+
+html[data-theme="light"] .tux-alert-message {
+  color: var(--tux-text-soft);
+}
+
+html[data-theme="light"] .tux-alert-cancel {
+  background: #edf2f7;
+  border-color: var(--tux-border);
+  color: var(--tux-text);
+}
+
+html[data-theme="light"] .tux-alert-cancel:hover {
+  background: #e2e8f0;
+  border-color: var(--tux-border-light);
+}
+
+/* Inline dark surfaces used by older page templates and dialogs. */
+html[data-theme="light"] [style*="background:#1c1c2b"],
+html[data-theme="light"] [style*="background: #1c1c2b"],
+html[data-theme="light"] [style*="background:#1e1e2d"],
+html[data-theme="light"] [style*="background: #1e1e2d"],
+html[data-theme="light"] [style*="background:#252535"],
+html[data-theme="light"] [style*="background: #252535"],
+html[data-theme="light"] [style*="background:#0c0c14"],
+html[data-theme="light"] [style*="background: #0c0c14"],
+html[data-theme="light"] [style*="background:#101018"],
+html[data-theme="light"] [style*="background: #101018"],
+html[data-theme="light"] [style*="background:#10101a"],
+html[data-theme="light"] [style*="background: #10101a"],
+html[data-theme="light"] [style*="background:#11111c"],
+html[data-theme="light"] [style*="background: #11111c"],
+html[data-theme="light"] [style*="background:#121722"],
+html[data-theme="light"] [style*="background: #121722"],
+html[data-theme="light"] [style*="background:#151522"],
+html[data-theme="light"] [style*="background: #151522"],
+html[data-theme="light"] [style*="background:#171725"],
+html[data-theme="light"] [style*="background: #171725"],
+html[data-theme="light"] [style*="background:#171b20"],
+html[data-theme="light"] [style*="background: #171b20"],
+html[data-theme="light"] [style*="background:#1d1d2c"],
+html[data-theme="light"] [style*="background: #1d1d2c"],
+html[data-theme="light"] [style*="background:#222235"],
+html[data-theme="light"] [style*="background: #222235"],
+html[data-theme="light"] [style*="background:#29202a"],
+html[data-theme="light"] [style*="background: #29202a"],
+html[data-theme="light"] [style*="background:#29293a"],
+html[data-theme="light"] [style*="background: #29293a"] {
+  background-color: var(--tux-panel) !important;
+  border-color: var(--tux-border) !important;
+  color: var(--tux-text) !important;
+}
+
+html[data-theme="light"] [style*="color:#f1c40f"],
+html[data-theme="light"] [style*="color: #f1c40f"] {
+  color: #765600 !important;
+}
+
+html[data-theme="light"] [style*="color:#e67e22"],
+html[data-theme="light"] [style*="color: #e67e22"],
+html[data-theme="light"] [style*="color:#f39c12"],
+html[data-theme="light"] [style*="color: #f39c12"],
+html[data-theme="light"] [style*="color:#ffae42"],
+html[data-theme="light"] [style*="color: #ffae42"] {
+  color: #8a4b08 !important;
+}
+
+html[data-theme="light"] [style*="color:#aaa"],
+html[data-theme="light"] [style*="color: #aaa"],
+html[data-theme="light"] [style*="color:#999"],
+html[data-theme="light"] [style*="color: #999"],
+html[data-theme="light"] [style*="color:#9ca3af"],
+html[data-theme="light"] [style*="color: #9ca3af"],
+html[data-theme="light"] [style*="color:#bbb"],
+html[data-theme="light"] [style*="color: #bbb"],
+html[data-theme="light"] [style*="color:#bdbdbd"],
+html[data-theme="light"] [style*="color: #bdbdbd"],
+html[data-theme="light"] [style*="color:#d0d0d0"],
+html[data-theme="light"] [style*="color: #d0d0d0"],
+html[data-theme="light"] [style*="color:#d5d5d5"],
+html[data-theme="light"] [style*="color: #d5d5d5"],
+html[data-theme="light"] [style*="color:#d6d6d6"],
+html[data-theme="light"] [style*="color: #d6d6d6"],
+html[data-theme="light"] [style*="color:#a5a5bb"],
+html[data-theme="light"] [style*="color: #a5a5bb"],
+html[data-theme="light"] [style*="color:#aaaabe"],
+html[data-theme="light"] [style*="color: #aaaabe"],
+html[data-theme="light"] [style*="color:#dedede"],
+html[data-theme="light"] [style*="color: #dedede"],
+html[data-theme="light"] [style*="color:#888"],
+html[data-theme="light"] [style*="color: #888"],
+html[data-theme="light"] [style*="color:#777"],
+html[data-theme="light"] [style*="color: #777"],
+html[data-theme="light"] [style*="color:#666"],
+html[data-theme="light"] [style*="color: #666"] {
+  color: var(--tux-muted) !important;
+}
+
+html[data-theme="light"] * {
+  scrollbar-color: #b7c2d0 transparent;
+}
+
+html[data-theme="light"] *::-webkit-scrollbar-thumb {
+  background: #b7c2d0;
+}
+
+html[data-theme="light"] *::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
 /* Smooth theme transitions without affecting layout. */
 .top-nav,
 #cashier-view,
+.view-section,
+.panel-box,
+.kds-container,
+.order-card,
+.shift-history-card,
+.stat-card,
 #cashier-view .menu-panel,
 #cashier-view .extras-panel,
 #cashier-view .order-panel,
@@ -320,7 +619,6 @@
 #cashier-view .total-box,
 #cashier-view .item-card,
 #cashier-view .payments input,
-#cashier-view .whatsapp-input,
 #cashier-view .tool-btn {
   transition:
     background-color 0.18s ease,

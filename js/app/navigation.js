@@ -1,3 +1,4 @@
+
 /* =========================================================
    TUX POS — PAGE NAVIGATION
    View switching and role-based access
@@ -6,8 +7,6 @@
 
 /* =========================================================
    RESTRICTED VIEWS
-   Worker cannot access these pages.
-   Stock and Hawalk are intentionally excluded.
    ========================================================= */
 
 const RESTRICTED_VIEWS = [
@@ -15,8 +14,134 @@ const RESTRICTED_VIEWS = [
   'sales',
   'workers',
   'gamiya',
-  'settings'
+  'settings',
+  'customers'
 ];
+
+
+/* =========================================================
+   CUSTOMERS NAVIGATION VISIBILITY
+   Admin and TUX Admin only.
+   ========================================================= */
+
+function updateCustomersNavigation() {
+
+  const role = String(
+    typeof getActiveRole === 'function'
+      ? getActiveRole() || ''
+      : ''
+  ).trim().toLowerCase();
+
+  const customersButton =
+    document.getElementById('navCustomers');
+
+  if (!customersButton) return;
+
+  customersButton.style.display =
+    role === 'admin' || role === 'tuxadmin'
+      ? ''
+      : 'none';
+}
+
+
+/* =========================================================
+   REFRESH ROLE-BASED NAVIGATION
+   Call after successful login and logout.
+   ========================================================= */
+
+function refreshRoleNavigation() {
+
+  updateCustomersNavigation();
+
+  const role = String(
+    typeof getActiveRole === 'function'
+      ? getActiveRole() || ''
+      : ''
+  ).trim().toLowerCase();
+
+  const customersView =
+    document.getElementById('customers-view');
+
+  if (
+    role === 'worker' &&
+    customersView?.classList.contains('active')
+  ) {
+
+    switchView(
+      'cashier',
+      document.getElementById('navCashier')
+    );
+
+  }
+}
+
+function updateTuxFullscreenState() {
+  const isFullscreen = Boolean(document.fullscreenElement);
+  const activeView = document.querySelector('.view-section.active');
+
+  document
+    .querySelectorAll('.fullscreen-active-container')
+    .forEach(container => {
+      container.classList.remove('fullscreen-active-container');
+    });
+
+  if (
+    isFullscreen &&
+    activeView?.id === 'cashier-view' &&
+    activeView.parentElement
+  ) {
+    activeView.parentElement.classList.add(
+      'fullscreen-active-container'
+    );
+  }
+
+  const button = document.getElementById('toggleFullscreenBtn');
+
+  if (button) {
+    button.textContent = isFullscreen
+      ? '⛶ Exit Fullscreen'
+      : '⛶ Fullscreen';
+    button.setAttribute('aria-pressed', String(isFullscreen));
+    button.setAttribute(
+      'aria-label',
+      isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'
+    );
+  }
+}
+
+async function toggleTuxFullscreen() {
+  const activeView = document.querySelector('.view-section.active');
+
+  if (
+    !document.fullscreenElement &&
+    activeView?.id !== 'cashier-view'
+  ) {
+    alert('Fullscreen mode is available from the Cashier page.');
+    return;
+  }
+
+  if (
+    !document.documentElement.requestFullscreen ||
+    !document.exitFullscreen
+  ) {
+    alert('Fullscreen is not supported by this browser.');
+    return;
+  }
+
+  try {
+    if (document.fullscreenElement) {
+      await document.exitFullscreen();
+    } else {
+      await document.documentElement.requestFullscreen();
+    }
+  } catch (error) {
+    console.error('TUX POS — Could not change fullscreen mode:', error);
+    alert(
+      'Could not change fullscreen mode. ' +
+      (error.message || String(error))
+    );
+  }
+}
 
 
 /* =========================================================
@@ -30,24 +155,6 @@ async function switchView(viewName, btnElement) {
       ? getActiveRole() || ''
       : ''
   ).trim().toLowerCase();
-
-
-  /*
-   * TUX POS PAGE ACCESS
-   *
-   * Logged out:
-   *   Cashier only
-   *
-   * Worker:
-   *   Cannot access restricted admin pages
-   *   Can access Stock and Hawalk
-   *
-   * Admin:
-   *   Can access admin pages
-   *
-   * Tux Admin:
-   *   Can access admin pages and Tux Admin controls
-   */
 
 
   /* =====================================================
@@ -87,6 +194,26 @@ async function switchView(viewName, btnElement) {
 
 
   /* =====================================================
+     CUSTOMERS — ADMIN AND TUX ADMIN ONLY
+     ===================================================== */
+
+  if (
+    viewName === 'customers' &&
+    role !== 'admin' &&
+    role !== 'tuxadmin'
+  ) {
+
+    alert(
+      'You do not have permission to access Customers.'
+    );
+
+    updateCustomersNavigation();
+
+    return;
+  }
+
+
+  /* =====================================================
      WORKER PERMISSIONS
      ===================================================== */
 
@@ -94,7 +221,6 @@ async function switchView(viewName, btnElement) {
     role === 'worker' &&
     viewName !== 'stock' &&
     viewName !== 'hawalk' &&
-    Array.isArray(RESTRICTED_VIEWS) &&
     RESTRICTED_VIEWS.includes(viewName)
   ) {
 
@@ -106,6 +232,22 @@ async function switchView(viewName, btnElement) {
     return;
   }
 
+
+  if (document.fullscreenElement && viewName !== 'cashier') {
+    try {
+      await document.exitFullscreen();
+    } catch (error) {
+      console.error(
+        'TUX POS — Could not exit cashier fullscreen mode:',
+        error
+      );
+      alert(
+        'Could not exit fullscreen mode. ' +
+        (error.message || String(error))
+      );
+      return;
+    }
+  }
 
   /* =====================================================
      CHANGE ACTIVE VIEW
@@ -124,6 +266,7 @@ async function switchView(viewName, btnElement) {
   );
 
   requestedView.classList.add('active');
+  updateTuxFullscreenState();
 
 
   /* =====================================================
@@ -194,15 +337,53 @@ async function switchView(viewName, btnElement) {
       await loadPrintSettings();
     }
 
+  } else if (viewName === 'customers') {
+
+    if (typeof renderCustomersView === 'function') {
+      renderCustomersView();
+    }
+
   }
+
+
+  /* =====================================================
+     REFRESH NAVIGATION VISIBILITY
+     ===================================================== */
+
+  updateCustomersNavigation();
 
 }
 
 
 /* =========================================================
-   EXPOSE GLOBAL NAVIGATION FUNCTION
+   EXPOSE GLOBAL FUNCTIONS
    ========================================================= */
 
 window.switchView = switchView;
+
+window.updateCustomersNavigation =
+  updateCustomersNavigation;
+
+window.refreshRoleNavigation =
+  refreshRoleNavigation;
+
+window.toggleTuxFullscreen =
+  toggleTuxFullscreen;
+
+document.addEventListener(
+  'fullscreenchange',
+  updateTuxFullscreenState
+);
+
+
+/* =========================================================
+   INITIAL NAVIGATION VISIBILITY
+   ========================================================= */
+
+document.addEventListener(
+  'DOMContentLoaded',
+  refreshRoleNavigation
+);
+
 
 console.log('TUX POS — Navigation module loaded.');

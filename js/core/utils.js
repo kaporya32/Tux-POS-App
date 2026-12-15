@@ -32,9 +32,37 @@ function calculateWorkedHours(checkIn, checkOut) {
 
   if (!checkIn || !checkOut) return 0;
 
+  const parseDateTime = function (value) {
+    if (value instanceof Date) {
+      return Number.isNaN(value.getTime()) ? null : value;
+    }
+
+    if (
+      typeof value === 'string' &&
+      /^\d{4}-\d{2}-\d{2}[T ]/.test(value)
+    ) {
+      const date = new Date(value);
+      return Number.isNaN(date.getTime()) ? null : date;
+    }
+
+    return null;
+  };
+
+  const startDate = parseDateTime(checkIn);
+  const endDate = parseDateTime(checkOut);
+
+  if (startDate && endDate) {
+    return Math.max(
+      0,
+      (endDate.getTime() - startDate.getTime()) / 3600000
+    );
+  }
+
   const parseTime = function (timeString) {
 
-    const parts = timeString.match(/(\d+):(\d+)\s*(AM|PM)?/i);
+    const parts = String(timeString).match(
+      /(\d+):(\d+)\s*(AM|PM)?/i
+    );
     if (!parts) return null;
 
     let hour = parseInt(parts[1], 10);

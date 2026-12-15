@@ -323,14 +323,13 @@ async function startShift() {
 
   const hasOldData =
     completedSales.length > 0 ||
-    kitchenOrders.length > 0 ||
-    expensesList.length > 0;
+    kitchenOrders.length > 0;
 
   const startMsg =
     'Are you sure you want to start a new shift?' +
     (
       hasOldData
-        ? '\n\nThe previous current-day data (orders, kitchen board, expenses) will be cleared. Saved Shift History and Gam3ya will NOT be deleted.'
+        ? '\n\nThe previous current-day data (orders and kitchen board) will be cleared. Expense History, Saved Shift History, and Gam3ya will NOT be deleted.'
         : '\n\nOrder numbering will restart from Order #1.'
     );
 
@@ -355,14 +354,6 @@ async function startShift() {
 
   isStartingShift = true;
 
-  const button = document.getElementById('start-shift-btn');
-
-  if (button) {
-    button.disabled = true;
-    button.dataset.originalText = button.textContent;
-    button.textContent = 'Starting Shift...';
-  }
-
   try {
 
     await finalizeStartShift();
@@ -382,14 +373,6 @@ async function startShift() {
   } finally {
 
     isStartingShift = false;
-
-    if (button) {
-      button.disabled = false;
-      button.textContent =
-        button.dataset.originalText || 'Start Shift';
-
-      delete button.dataset.originalText;
-    }
 
   }
 
@@ -414,7 +397,6 @@ async function finalizeStartShift() {
     currentOrder = [];
     kitchenOrders = [];
     completedSales = [];
-    expensesList = [];
     orderCounter = 1;
 
     localStorage.setItem('tuxOrderCounter', '1');
@@ -534,14 +516,6 @@ async function endShift() {
 
   isEndingShift = true;
 
-  const button = document.getElementById('end-shift-btn');
-
-  if (button) {
-    button.disabled = true;
-    button.dataset.originalText = button.textContent;
-    button.textContent = 'Ending Shift...';
-  }
-
   try {
 
     await finalizeEndShift();
@@ -561,14 +535,6 @@ async function endShift() {
   } finally {
 
     isEndingShift = false;
-
-    if (button) {
-      button.disabled = false;
-      button.textContent =
-        button.dataset.originalText || 'End Shift';
-
-      delete button.dataset.originalText;
-    }
 
   }
 
@@ -1007,6 +973,17 @@ async function finalizeEndShift() {
         Number(adminReportFinance.profit || 0);
     }
 
+    if (
+      typeof addAdminReportFieldsToSnapshot !== 'function'
+    ) {
+      throw new Error(
+        'addAdminReportFieldsToSnapshot() is not available.'
+      );
+    }
+
+    addAdminReportFieldsToSnapshot(snapshot);
+    snapshot.adminReportsAfterEnd = true;
+
     /* =========================================================
        13. SAVE FINAL HISTORY SNAPSHOT
        ========================================================= */
@@ -1087,10 +1064,6 @@ async function finalizeEndShift() {
       completedSales = [];
     }
 
-    if (Array.isArray(expensesList)) {
-      expensesList = [];
-    }
-
     orderCounter = 1;
 
     /* =========================================================
@@ -1126,9 +1099,9 @@ async function finalizeEndShift() {
     }
 
     if (
-      typeof renderExpenses === 'function'
+      typeof renderExpensesTable === 'function'
     ) {
-      renderExpenses();
+      renderExpensesTable();
     }
 
     if (

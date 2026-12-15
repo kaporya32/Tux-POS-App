@@ -355,15 +355,30 @@ async function saveOrderToSupabase(orderData) {
            PREPARE MULTIPLE ORDER NOTES
            ===================================================== */
 
-        const orderNotes = Array.isArray(currentOrderNotes)
-            ? currentOrderNotes
-            : String(orderData.note || '').split(/\r?\n/);
-
-        const savedNotes = orderNotes
+        const savedNotes = String(orderData.note || '')
+            .split(/\r?\n/)
             .map(function (note) {
                 return String(note).trim();
             })
             .filter(Boolean);
+
+        (Array.isArray(orderData.items) ? orderData.items : [])
+            .forEach(function (item) {
+                const itemNotes = Array.isArray(item.notes)
+                    ? item.notes
+                        .map(function (note) {
+                            return String(note).trim();
+                        })
+                        .filter(Boolean)
+                    : [];
+
+                if (itemNotes.length > 0) {
+                    savedNotes.push(
+                        String(item.name || 'Item') +
+                        ' (' + itemNotes.join(', ') + ')'
+                    );
+                }
+            });
 
         const combinedOrderNote =
             savedNotes.join('\n');
@@ -760,266 +775,6 @@ async function restoreOrderCounterForCurrentShift() {
 
     }
 
-}
-
-
-
-
-
-/* =========================================================
-   TUX POS — CURRENT ORDER NOTES
-   ========================================================= */
-
-let currentOrderNote = '';
-let currentOrderNotes = [];
-
-
-/* =========================================================
-   OPEN NOTE EDITOR
-   ========================================================= */
-
-/* =========================================================
-   ORDER NOTES MODAL
-   ========================================================= */
-
-async function openOrderNoteModal() {
-
-    if (!Array.isArray(currentOrderNotes)) {
-        currentOrderNotes = [];
-    }
-
-    while (true) {
-
-        const existingNotes = currentOrderNotes.length > 0
-            ? currentOrderNotes.map(function (note, index) {
-                return (index + 1) + '. ' + note;
-            }).join('\n')
-            : 'No notes added yet.';
-
-        const action = await tuxPrompt(
-            'ORDER NOTES',
-            existingNotes +
-            '\n\nEnter:\n' +
-            '1 - Add a new note\n' +
-            '2 - Remove a note\n' +
-            '3 - Finish',
-            '1'
-        );
-
-        if (action === null || action === '3') {
-            break;
-        }
-
-        if (action === '1') {
-
-            const newNote = await tuxPrompt(
-                'ADD ORDER NOTE',
-                'Write your new note:',
-                ''
-            );
-
-            if (newNote !== null && newNote.trim()) {
-                currentOrderNotes.push(newNote.trim());
-            }
-
-        } else if (action === '2') {
-
-            if (currentOrderNotes.length === 0) {
-
-                await tuxAlert(
-                    'There are no notes to remove.',
-                    'warning'
-                );
-
-                continue;
-            }
-
-            const noteNumber = await tuxPrompt(
-                'REMOVE ORDER NOTE',
-                'Enter the note number to remove:\n\n' +
-                existingNotes,
-                ''
-            );
-
-            if (noteNumber === null) {
-                continue;
-            }
-
-            const index = Number(noteNumber) - 1;
-
-            if (
-                Number.isInteger(index) &&
-                index >= 0 &&
-                index < currentOrderNotes.length
-            ) {
-
-                currentOrderNotes.splice(index, 1);
-
-            } else {
-
-                await tuxAlert(
-                    'Invalid note number.',
-                    'warning'
-                );
-
-            }
-
-        } else {
-
-            await tuxAlert(
-                'Please enter 1, 2, or 3.',
-                'warning'
-            );
-
-        }
-    }
-
-    currentOrderNote = currentOrderNotes.join('\n');
-
-    renderCurrentOrderNote();
-}
-
-
-/* =========================================================
-   DISPLAY CURRENT ORDER NOTES
-   ========================================================= */
-
-function renderCurrentOrderNote() {
-
-    const display = document.getElementById(
-        'currentOrderNoteDisplay'
-    );
-
-    if (!display) return;
-
-    const notes = Array.isArray(currentOrderNotes)
-        ? currentOrderNotes.filter(function (note) {
-            return String(note).trim() !== '';
-        })
-        : [];
-
-    currentOrderNote = notes.join('\n');
-
-    if (notes.length === 0) {
-
-        display.style.display = 'none';
-        display.replaceChildren();
-
-        return;
-    }
-
-    display.style.display = 'block';
-    display.replaceChildren();
-
-    const title = document.createElement('div');
-
-    title.textContent = '📝 Order Notes:';
-    title.style.fontWeight = 'bold';
-    title.style.marginBottom = '6px';
-
-    display.appendChild(title);
-
-    const list = document.createElement('ol');
-
-    list.style.margin = '0';
-    list.style.paddingLeft = '25px';
-
-    notes.forEach(function (note) {
-
-        const item = document.createElement('li');
-
-        item.textContent = note;
-        item.style.marginBottom = '4px';
-
-        list.appendChild(item);
-
-    });
-
-    display.appendChild(list);
-}
-
-
-/* =========================================================
-   RESET CURRENT ORDER NOTES
-   ========================================================= */
-
-function clearCurrentOrderNote() {
-
-    currentOrderNote = '';
-    currentOrderNotes = [];
-
-    renderCurrentOrderNote();
-}
-
-/* =========================================================
-   DISPLAY CURRENT ORDER NOTE
-   ========================================================= */
-
-function renderCurrentOrderNote() {
-
-    const display = document.getElementById(
-        'currentOrderNoteDisplay'
-    );
-
-    if (!display) return;
-
-    // Get all current notes.
-    const notes = Array.isArray(currentOrderNotes)
-        ? currentOrderNotes.filter(note => String(note).trim())
-        : [];
-
-    // Keep compatibility with the old single-note variable.
-    currentOrderNote = notes.join('\n');
-
-    if (notes.length === 0) {
-
-        display.style.display = 'none';
-        display.replaceChildren();
-
-        return;
-    }
-
-    display.style.display = 'block';
-    display.replaceChildren();
-
-    const title = document.createElement('div');
-
-    title.textContent = '📝 Order Notes:';
-    title.style.fontWeight = 'bold';
-    title.style.marginBottom = '6px';
-
-    display.appendChild(title);
-
-    const list = document.createElement('ol');
-
-    list.style.margin = '0';
-    list.style.paddingLeft = '25px';
-
-    notes.forEach(function(note) {
-
-        const item = document.createElement('li');
-
-        item.textContent = note;
-        item.style.marginBottom = '4px';
-
-        list.appendChild(item);
-    });
-
-    display.appendChild(list);
-}
-
-/* =========================================================
-   RESET CURRENT ORDER NOTE
-   Call this only when the current order is cleared
-   or successfully sent to the kitchen.
-   ========================================================= */
-
-function clearCurrentOrderNote() {
-
-    currentOrderNote = '';
-currentOrderNotes = [];
-
-renderCurrentOrderNote();
 }
 
 

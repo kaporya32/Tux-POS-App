@@ -16,6 +16,29 @@ function canDeleteSavedShifts() {
   );
 }
 
+function getSavedShiftHistoryIds(shift) {
+  return [
+    shift?.supabaseId,
+    shift?.shift_id,
+    shift?.shiftId,
+    shift?.id
+  ]
+    .filter(function (id) {
+      return id !== undefined && id !== null && String(id).trim() !== '';
+    })
+    .map(String);
+}
+
+function getSavedShiftHistoryId(shift) {
+  return getSavedShiftHistoryIds(shift)[0] || '';
+}
+
+function savedShiftMatchesId(shift, shiftId) {
+  return getSavedShiftHistoryIds(shift).some(function (id) {
+    return id === String(shiftId);
+  });
+}
+
 
 /* =========================================================
    TUX POS — DELETE ALL SHIFT REPORTS
@@ -318,6 +341,10 @@ function renderShiftHistory() {
     return;
   }
 
+  select.onchange = function () {
+    showShiftHistory(select.value);
+  };
+
 
   /* =======================================================
      DELETE ALL BUTTON VISIBILITY
@@ -383,7 +410,11 @@ function renderShiftHistory() {
 
     const option = document.createElement('option');
 
-    option.value = shift.id;
+    option.value = getSavedShiftHistoryId(shift);
+
+    if (!option.value) {
+      return;
+    }
 
     option.textContent =
       'Shift #' +
@@ -412,13 +443,18 @@ function renderShiftHistory() {
      RESTORE PREVIOUS SELECTION
      ======================================================= */
 
-  if (
-    oldValue &&
-    sortedShifts.some(function (shift) {
-      return String(shift.id) === String(oldValue);
-    })
-  ) {
-    select.value = oldValue;
+  const previouslySelectedShift = oldValue
+    ? sortedShifts.find(function (shift) {
+        return savedShiftMatchesId(shift, oldValue);
+      })
+    : null;
+
+  if (previouslySelectedShift) {
+    select.value = getSavedShiftHistoryId(previouslySelectedShift);
+  }
+
+  if (select.value) {
+    showShiftHistory(select.value);
   }
 
 
@@ -466,18 +502,25 @@ function showShiftHistory(shiftId) {
 
   const shift = history.find(function (item) {
 
-    return String(
-      item.supabaseId ||
-      item.shift_id ||
-      item.shiftId ||
-      item.id ||
-      ''
-    ) === String(shiftId);
+    return savedShiftMatchesId(item, shiftId);
 
   });
 
   if (!shift) {
-    container.innerHTML = '';
+    console.error(
+      'TUX POS — Selected saved shift was not found:',
+      {
+        requestedShiftId: String(shiftId),
+        availableShiftIds: history.map(getSavedShiftHistoryIds)
+      }
+    );
+
+    container.innerHTML = `
+      <div class="shift-history-card">
+        The selected shift preview could not be found. Refresh Shift History and try again.
+      </div>
+    `;
+
     return;
   }
 
@@ -585,13 +628,7 @@ function showShiftHistory(shiftId) {
     shift.shift_number ??
     '—';
 
-  const safeShiftId = String(
-    shift.supabaseId ||
-    shift.shift_id ||
-    shift.shiftId ||
-    shift.id ||
-    ''
-  );
+  const safeShiftId = getSavedShiftHistoryId(shift);
 
   const escapeHtml = function (value) {
 
@@ -622,7 +659,10 @@ function showShiftHistory(shiftId) {
         shift.gamiyaSummary ||
         (
           typeof buildGamiyaSummary === 'function'
-            ? buildGamiyaSummary(shift.gamiya, shift.id)
+            ? buildGamiyaSummary(
+                shift.gamiya,
+                getSavedShiftHistoryId(shift)
+              )
             : {}
         )
       )
@@ -886,7 +926,7 @@ async function deleteSelectedShift() {
       ? shiftHistory
       : []
   ).find(function (shift) {
-    return String(shift.id) === String(shiftId);
+    return savedShiftMatchesId(shift, shiftId);
   });
 
 

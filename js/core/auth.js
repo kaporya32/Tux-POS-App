@@ -7,32 +7,11 @@ const TUX_SESSION_VERSION_KEY = 'tuxSessionVersion';
 const TUX_SESSION_CHECK_INTERVAL = 5 * 1000;
 let activeAdminId = null;
 /* =========================================================
-   ROLE HELPERS
-   ========================================================= */
-function getActiveRole() {
-  if (tuxAdminActive === true) return 'tuxadmin';
-  if (adminActive === true) return 'admin';
-
-  if (
-    Array.isArray(activeStaffIds) &&
-    activeStaffIds.length > 0
-  ) {
-    return 'worker';
-  }
-
-  return null;
-}
-/* =========================================================
-   TUX POS — ROLE HELPERS
-   Supports multiple simultaneously logged-in roles
-   ========================================================= */
-
-/* =========================================================
-   GET ALL ACTIVE ROLES
+   TUX POS — MULTI-ROLE HELPERS
+   Supports simultaneous TUX Admin + Admin + Worker.
    ========================================================= */
 
 function getActiveRoles() {
-
   const roles = [];
 
   if (tuxAdminActive === true) {
@@ -43,97 +22,45 @@ function getActiveRoles() {
     roles.push('admin');
   }
 
-  if (
-    Array.isArray(activeStaffIds) &&
-    activeStaffIds.length > 0
-  ) {
+  if (Array.isArray(activeStaffIds) && activeStaffIds.length > 0) {
     roles.push('worker');
   }
 
   return roles;
-
 }
-/* =========================================================
-   CHECK WHETHER A ROLE IS ACTIVE
-   ========================================================= */
 
 function hasRole(role) {
-
   return getActiveRoles().includes(
-    String(role).toLowerCase()
+    String(role || '').toLowerCase()
   );
-
 }
-/* =========================================================
-   GET PRIMARY ROLE
-   Keeps compatibility with existing functions that
-   expect only one role.
-   ========================================================= */
+
 function getActiveRole() {
-
-  if (hasRole('tuxadmin')) {
-    return 'tuxadmin';
-  }
-
-  if (hasRole('admin')) {
-    return 'admin';
-  }
-
-  if (hasRole('worker')) {
-    return 'worker';
-  }
+  if (hasRole('tuxadmin')) return 'tuxadmin';
+  if (hasRole('admin')) return 'admin';
+  if (hasRole('worker')) return 'worker';
 
   return null;
-
 }
-/* =========================================================
-   ROLE CHECKS
-   ========================================================= */
+
 function isTuxAdmin() {
-
   return hasRole('tuxadmin');
-
 }
+
 function isAdminSpectateMode() {
-
   return hasRole('admin') && !hasRole('tuxadmin');
-
 }
+
 function canEdit() {
-
   return hasRole('tuxadmin') || hasRole('worker');
-
 }
+
 function canEditAdminReports() {
   return hasRole('tuxadmin') || hasRole('admin');
 }
 
 function isWorkerLoggedIn() {
-  return (
-    Array.isArray(activeStaffIds) &&
-    activeStaffIds.length > 0
-  );
-}
-
-function isTuxAdmin() {
-  return tuxAdminActive === true;
-}
-
-function isAdminSpectateMode() {
-  return adminActive === true && tuxAdminActive !== true;
-}
-
-function canEdit() {
-  const role = getActiveRole();
-  return role === 'tuxadmin' || role === 'worker';
-}
-
-function canEditAdminReports() {
-  return tuxAdminActive === true || adminActive === true;
-}
-
-function isWorkerLoggedIn() {
-  return getActiveRole() === 'worker';
+  return hasRole('worker');
 }
 
 /* =========================================================
@@ -612,13 +539,8 @@ function saveLoginSession() {
    ========================================================= */
 window.restoreLoginSession = async function restoreLoginSession() {
   try {
+    console.log('TUX POS — Restoring saved login session...');
 
-    console.log(
-      'TUX POS — Restoring saved login session...'
-    );
-    /* =====================================================
-       RESTORE SAVED ROLE STATES
-       ===================================================== */
     const savedTuxAdmin =
       sessionStorage.getItem('tuxTuxAdminActive');
 
@@ -630,68 +552,46 @@ window.restoreLoginSession = async function restoreLoginSession() {
 
     const savedStaffIds =
       sessionStorage.getItem('tuxActiveStaffIds');
+
     tuxAdminActive = savedTuxAdmin === 'true';
     adminActive = savedAdmin === 'true';
+
     activeAdminId =
       adminActive && savedAdminId
         ? String(savedAdminId)
         : null;
 
-    /* =====================================================
-       RESTORE WORKER IDS
-       ===================================================== */
     let restoredStaffIds = [];
 
     if (savedStaffIds) {
-
       try {
-
         const parsed = JSON.parse(savedStaffIds);
 
         if (Array.isArray(parsed)) {
-
           restoredStaffIds = [
             ...new Set(
               parsed
-                .filter(
-                  id =>
-                    id !== null &&
-                    id !== undefined
-                )
+                .filter(id => id !== null && id !== undefined)
                 .map(id => String(id))
-                .filter(
-                  id => id.trim() !== ''
-                )
+                .filter(id => id.trim() !== '')
             )
           ];
-
         }
-
       } catch (error) {
-
         console.warn(
           'TUX POS — Invalid saved staff session:',
           error
         );
-
       }
-
     }
 
-    /* =====================================================
-       VALIDATE WORKER IDS
-       ===================================================== */
     const workersLoaded =
       Array.isArray(workersList) &&
       workersList.length > 0;
 
-
     if (workersLoaded) {
-
       const validWorkerIds = new Set(
-
         workersList
-
           .filter(worker =>
             worker &&
             worker.id !== null &&
@@ -700,89 +600,49 @@ window.restoreLoginSession = async function restoreLoginSession() {
             worker.active !== false
           )
           .map(worker => String(worker.id))
-
       );
+
       activeStaffIds = restoredStaffIds.filter(
         id => validWorkerIds.has(id)
       );
-
     } else {
-
       activeStaffIds = restoredStaffIds;
     }
 
-    /* =====================================================
-       PRESERVE INDEPENDENT ROLE STATES
-       ===================================================== */
-
     if (!adminActive) {
-
       activeAdminId = null;
-
     }
 
-    /* =====================================================
-       SAVE SESSION
-       ===================================================== */
     saveLoginSession();
 
-    /* =====================================================
-       REFRESH USER INTERFACE
-       ===================================================== */
+    if (typeof validateTuxRestoredSession === 'function') {
+      await validateTuxRestoredSession();
+    }
+
     updateStaffUI();
 
     if (typeof applyRolePermissions === 'function') {
-
       applyRolePermissions();
-
     }
-    if (typeof updateStaffStatus === 'function') {
 
+    if (typeof updateStaffStatus === 'function') {
       updateStaffStatus();
     }
-    /* =====================================================
-       LOG RESTORED SESSION
-       ===================================================== */
+
     console.log(
       'TUX POS — Login session restored:',
       {
-        roles:
-          typeof getActiveRoles === 'function'
-            ? getActiveRoles()
-            : [],
-
+        roles: getActiveRoles(),
         tuxAdminActive,
-
         adminActive,
-
         activeAdminId,
-
         activeStaffIds,
-
         workersLoaded
       }
     );
-    /* =====================================================
-       VALIDATE RESTORED SESSION
-       ===================================================== */
 
-    if (
-      typeof validateTuxRestoredSession === 'function'
-    ) {
-
-      void validateTuxRestoredSession();
-
-    } else {
-
-      console.warn(
-        'TUX POS — validateTuxRestoredSession() is unavailable.'
-      );
-
-    }
-
-
+    return true;
   } catch (error) {
-
     console.error(
       'TUX POS — Failed to restore login session:',
       error
@@ -792,23 +652,20 @@ window.restoreLoginSession = async function restoreLoginSession() {
     adminActive = false;
     activeAdminId = null;
     activeStaffIds = [];
-    try {
 
-      saveLoginSession();
+    saveLoginSession();
 
-    } catch (saveError) {
-
-      console.error(
-        'TUX POS — Failed to reset login session:',
-        saveError
-      );
-
-    }
     updateStaffUI();
-    if (typeof applyRolePermissions === 'function') {
 
+    if (typeof applyRolePermissions === 'function') {
       applyRolePermissions();
     }
+
+    if (typeof updateStaffStatus === 'function') {
+      updateStaffStatus();
+    }
+
+    return false;
   }
 };
 
@@ -1706,6 +1563,7 @@ async function staffLogin(password) {
       adminActive === true &&
       String(activeAdminId || '') === adminId
     ) {
+      closeStaffLogin();
       alert(
         'Admin "' +
         (admin.name || 'Admin') +
@@ -1769,12 +1627,6 @@ async function staffLogin(password) {
       switchView(
         'cashier',
         document.getElementById('navCashier')
-      );
-
-      alert(
-        'Admin "' +
-        (admin.name || 'Admin') +
-        '" logged in successfully.'
       );
 
     } catch (error) {
@@ -1866,6 +1718,7 @@ async function staffLogin(password) {
     if (
       activeStaffIds.some(id => String(id) === workerId)
     ) {
+      closeStaffLogin();
       alert(
         (worker.name || 'Worker') +
         ' is already logged in.'
@@ -1965,11 +1818,6 @@ async function staffLogin(password) {
         document.getElementById('navCashier')
       );
 
-      alert(
-        (worker.name || 'Worker') +
-        ' logged in successfully.'
-      );
-
     } catch (error) {
       console.error('Worker login failed:', error);
 
@@ -2060,6 +1908,7 @@ async function staffLogin(password) {
   }
 
   if (tuxAdminActive === true) {
+    closeStaffLogin();
     alert('TUX Admin is already logged in.');
     return;
   }
@@ -2169,8 +2018,6 @@ async function staffLogin(password) {
       'cashier',
       document.getElementById('navCashier')
     );
-
-    alert('TUX Admin login successful.');
 
   } catch (error) {
     console.error('TUX Admin login failed:', error);
@@ -2607,8 +2454,6 @@ async function staffLogout(password) {
 
     refreshLoginUI();
 
-    alert('TUX Admin logged out successfully.');
-
     return;
   }
 
@@ -2666,12 +2511,6 @@ async function staffLogout(password) {
       activeAdminId = null;
 
       refreshLoginUI();
-
-      alert(
-        'Admin "' +
-        (matchingAdmin.name || 'Admin') +
-        '" logged out successfully.'
-      );
 
     } catch (error) {
 
@@ -2740,11 +2579,6 @@ async function staffLogout(password) {
       );
 
       refreshLoginUI();
-
-      alert(
-        (matchingWorker.name || 'Worker') +
-        ' logged out successfully.'
-      );
 
     } catch (error) {
 
@@ -2971,6 +2805,19 @@ async function staffLogout(password) {
             isAdmin || isTuxAdmin ? '' : 'none';
         });
 
+        /* =======================================================
+           CUSTOMERS NAVIGATION
+           Admin and TUX Admin can access Customers.
+           Worker-only sessions cannot.
+           ======================================================= */
+
+        const customersButton =
+          document.getElementById('navCustomers');
+
+        if (customersButton) {
+          customersButton.style.display =
+            isAdmin || isTuxAdmin ? '' : 'none';
+        }
 
         /*
          * STOCK
@@ -3183,12 +3030,20 @@ async function staffLogout(password) {
         const deleteAllButton =
           document.getElementById('deleteAllExpensesBtn');
 
+        const hasActiveExpenseShift =
+          typeof currentShift !== 'undefined' &&
+          currentShift &&
+          currentShift.active === true &&
+          Boolean(currentShift.supabaseId);
+        const canManageExpenses =
+          role === 'admin' ||
+          role === 'tuxadmin';
 
-        // Allow logged-in roles to use the existing Add Expense button.
         if (saveExpenseButton) {
 
           saveExpenseButton.disabled =
-            !role;
+            !canManageExpenses ||
+            !hasActiveExpenseShift;
 
         }
 
@@ -3286,76 +3141,6 @@ async function staffLogout(password) {
         updateStaffUI();
         renderAdminAccountStatus();
         applyRolePermissions();
-      }
-
-
-      /* =========================================================
-         START AUTH UI AFTER DOM
-         ========================================================= */
-
-      function startTuxAuthUI() {
-
-        // Ensure navbar visibility styles exist.
-        ensureTuxNavbarVisibilityStyles();
-
-
-        /* =======================================================
-           RESTORE SAVED LOGIN SESSION
-           ======================================================= */
-
-        restoreLoginSession();
-
-
-        /* =======================================================
-           INITIALIZE AUTHENTICATION UI
-           ======================================================= */
-
-        initializeAuthUI();
-
-
-        /* =======================================================
-           START SHARED SESSION WATCHER
-           ======================================================= */
-
-        startTuxSharedSessionWatcher();
-
-
-        /* =======================================================
-           START ONLINE PRESENCE WATCHER
-           Fixes online status after page refresh.
-           ======================================================= */
-
-        if (
-          typeof startTuxOnlinePresenceWatcher === 'function'
-        ) {
-
-          startTuxOnlinePresenceWatcher();
-
-        }
-
-      }
-
-
-      /* =========================================================
-         RUN AUTH INITIALIZATION AFTER DOM IS READY
-         ========================================================= */
-
-      if (document.readyState === 'loading') {
-
-        document.addEventListener(
-          'DOMContentLoaded',
-          function () {
-
-            startTuxAuthUI();
-
-          },
-          { once: true }
-        );
-
-      } else {
-
-        startTuxAuthUI();
-
       }
 
 
@@ -3595,3 +3380,43 @@ async function staffLogout(password) {
       }
 
 
+      /* =========================================================
+         START AUTH UI AFTER DOM
+         ========================================================= */
+
+      async function startTuxAuthUI() {
+        ensureTuxNavbarVisibilityStyles();
+
+        await restoreLoginSession();
+
+        initializeAuthUI();
+
+        startTuxSharedSessionWatcher();
+
+        if (typeof startTuxOnlinePresenceWatcher === 'function') {
+          startTuxOnlinePresenceWatcher();
+        }
+
+        console.log(
+          'TUX POS — Authentication initialization completed:',
+          getActiveRoles()
+        );
+      }
+
+      /* =========================================================
+         RUN AFTER THE ENTIRE SCRIPT HAS INITIALIZED
+         ========================================================= */
+
+      if (document.readyState === 'loading') {
+        document.addEventListener(
+          'DOMContentLoaded',
+          function () {
+            void startTuxAuthUI();
+          },
+          { once: true }
+        );
+      } else {
+        setTimeout(function () {
+          void startTuxAuthUI();
+        }, 0);
+      }

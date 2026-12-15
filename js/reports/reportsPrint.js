@@ -140,6 +140,66 @@ function buildHawalkHtml(requests) {
    SHIFT SNAPSHOT
    ========================================================= */
 
+function getShiftReportStaffName(order) {
+  const accounts =
+    typeof workersList !== 'undefined' &&
+    Array.isArray(workersList)
+      ? workersList
+      : [];
+
+  const staffId =
+    order && (order.staffId ?? order.staff_id);
+
+  if (staffId !== null && staffId !== undefined) {
+    const account = accounts.find(
+      item => String(item.id) === String(staffId)
+    );
+
+    if (account && account.name) {
+      return String(account.name);
+    }
+  }
+
+  const storedName = String(
+    order && (order.staffName || order.staff_name) || ''
+  ).trim();
+
+  if (!storedName) {
+    return '-';
+  }
+
+  const passwordOwner = accounts.find(
+    account =>
+      account.password !== null &&
+      account.password !== undefined &&
+      String(account.password) === storedName
+  );
+
+  if (passwordOwner && passwordOwner.name) {
+    return String(passwordOwner.name);
+  }
+
+  const namedAccount = accounts.find(
+    account =>
+      String(account.name || '').trim() === storedName
+  );
+
+  if (namedAccount && namedAccount.name) {
+    return String(namedAccount.name);
+  }
+
+  if (/^tux admin$/i.test(storedName)) {
+    return 'Tux Admin';
+  }
+
+  if (/^admin$/i.test(storedName)) {
+    return 'Admin';
+  }
+
+  return '-';
+}
+
+
 function buildShiftSnapshot() {
 
   let totalCash = 0;
@@ -345,13 +405,24 @@ function buildShiftSnapshot() {
       : '-',
 
     endDate:
-      new Date().toLocaleDateString(),
+      new Date().toLocaleDateString('en-GB', {
+        timeZone: 'Africa/Cairo'
+      }),
 
     endTime:
-      new Date().toLocaleTimeString([], {
+      new Date().toLocaleTimeString('en-GB', {
+        timeZone: 'Africa/Cairo',
         hour: '2-digit',
-        minute: '2-digit'
+        minute: '2-digit',
+        hour12: true
       }),
+
+    shiftNumber:
+      currentShift
+        ? currentShift.shiftNumber ??
+          currentShift.shift_number ??
+          null
+        : null,
 
     totalCash: totalCash,
 
@@ -467,7 +538,29 @@ function buildShiftSnapshot() {
    SHIFT DISPLAY NUMBER
    ========================================================= */
 
-function getShiftDisplayNumber(shiftId) {
+function getShiftDisplayNumber(shift) {
+  const savedNumber =
+    shift &&
+    (shift.shiftNumber ?? shift.shift_number);
+
+  if (
+    Number.isFinite(Number(savedNumber)) &&
+    Number(savedNumber) > 0
+  ) {
+    return `Shift #${Number(savedNumber)}`;
+  }
+
+  const targetIds = shift
+    ? [
+        shift.supabaseId,
+        shift.shift_id,
+        shift.shiftId
+      ].filter(function (id) {
+        return id !== undefined && id !== null && String(id).trim() !== '';
+      }).map(String)
+    : [];
+  const targetId = shift && shift.id;
+
   const sortedShifts = [...(shiftHistory || [])].sort(function (a, b) {
     const dateA = new Date(
       `${a.startDate || ''} ${a.startTime || ''}`
@@ -477,20 +570,62 @@ function getShiftDisplayNumber(shiftId) {
       `${b.startDate || ''} ${b.startTime || ''}`
     ).getTime();
 
-    // Put shifts with unparseable dates at the end.
-    if (Number.isNaN(dateA)) return 1;
-    if (Number.isNaN(dateB)) return -1;
-
     return dateA - dateB;
   });
 
-  const index = sortedShifts.findIndex(function (shift) {
-    return String(shift.id) === String(shiftId);
+  const index = sortedShifts.findIndex(function (candidate) {
+    const savedIds = [
+      candidate.supabaseId,
+      candidate.shift_id,
+      candidate.shiftId
+    ].filter(function (id) {
+      return id !== undefined && id !== null && String(id).trim() !== '';
+    }).map(String);
+
+    if (targetIds.length > 0) {
+      return targetIds.some(function (id) {
+        return savedIds.includes(id);
+      });
+    }
+
+    return String(candidate.id) === String(targetId);
   });
 
   return index === -1
-    ? String(shiftId)
+    ? String(
+        shift && (shift.shiftId || shift.id) || '-'
+      )
     : `Shift #${index + 1}`;
+}
+
+function getShiftReportEndDateTime(snapshot) {
+  const endTimestamp =
+    snapshot.closedAt ||
+    snapshot.endTimestamp ||
+    snapshot.end_time;
+
+  const date = endTimestamp
+    ? new Date(endTimestamp)
+    : null;
+
+  if (!date || Number.isNaN(date.getTime())) {
+    return {
+      date: snapshot.endDate || '-',
+      time: snapshot.endTime || '-'
+    };
+  }
+
+  return {
+    date: date.toLocaleDateString('en-GB', {
+      timeZone: 'Africa/Cairo'
+    }),
+    time: date.toLocaleTimeString('en-GB', {
+      timeZone: 'Africa/Cairo',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true
+    })
+  };
 }
 
 
@@ -802,9 +937,7 @@ function printShiftReport(snapshot) {
 
 
         const staffName = escapeHtml(
-          ord.staffName ||
-          ord.staff_name ||
-          '-'
+          getShiftReportStaffName(ord)
         );
 
 
@@ -959,16 +1092,29 @@ function printShiftReport(snapshot) {
      ADMIN REPORT VALUES
      ========================================================= */
 
-  const adminReports = snapshot.adminReports || {
+  const savedAdminReports =
+    snapshot.adminReports &&
+    typeof snapshot.adminReports === 'object'
+      ? snapshot.adminReports
+      : {};
 
-    cash: 0,
-    instaPay: 0,
-    dailyNetSales: 0,
-    bank: 0,
-    profit: 0
-
-  };
-
+  const adminReports =
+    snapshot.adminReportsAfterEnd === true
+      ? savedAdminReports
+      : (
+          snapshot.monthlyFinanceProcessed === true &&
+          snapshot.adminBank !== undefined &&
+          snapshot.adminProfit !== undefined
+        )
+        ? {
+            ...savedAdminReports,
+            cash: 0,
+            instaPay: 0,
+            dailyNetSales: 0,
+            bank: snapshot.adminBank,
+            profit: snapshot.adminProfit
+          }
+        : savedAdminReports;
 
   const adminCash = Number(
     adminReports.cash || 0
@@ -1019,9 +1165,12 @@ function printShiftReport(snapshot) {
   const shiftDisplayNumber =
     typeof getShiftDisplayNumber === 'function'
 
-      ? getShiftDisplayNumber(snapshot.id)
+      ? getShiftDisplayNumber(snapshot)
 
       : String(snapshot.id || '-');
+
+  const shiftEndDateTime =
+    getShiftReportEndDateTime(snapshot);
 
 
   /* =========================================================
@@ -1188,8 +1337,8 @@ function printShiftReport(snapshot) {
 
         <div>
           <strong>End:</strong>
-          ${escapeHtml(snapshot.endDate || '-')}
-          ${escapeHtml(snapshot.endTime || '-')}
+          ${escapeHtml(shiftEndDateTime.date)}
+          ${escapeHtml(shiftEndDateTime.time)}
         </div>
 
       </div>

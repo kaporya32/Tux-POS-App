@@ -220,16 +220,6 @@
     flex: none;
   }
 
-  .whatsapp-row {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .whatsapp-input,
-  .btn-whatsapp {
-    width: 100%;
-  }
-
   .bottom-tools {
     flex-wrap: wrap;
   }

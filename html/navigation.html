@@ -1,4 +1,3 @@
-
 <!-- =========================================================
      TUX POS — TOP NAVIGATION
      Shared Online Users Display
@@ -12,13 +11,8 @@
     </div>
 
     <!-- MOBILE MENU BUTTON -->
-    <button
-        type="button"
-        class="mobile-nav-toggle"
-        id="mobileNavToggle"
-        onclick="toggleMobileNav()"
-        aria-label="Toggle navigation menu"
-        aria-expanded="false">
+    <button type="button" class="mobile-nav-toggle" id="mobileNavToggle" onclick="toggleMobileNav()"
+        aria-label="Toggle navigation menu" aria-expanded="false">
         <span></span>
         <span></span>
         <span></span>
@@ -27,42 +21,39 @@
     <!-- NAVIGATION TABS -->
     <div class="nav-tabs" id="mainNavTabs">
 
-        <button class="nav-btn active" id="navCashier"
-            onclick="switchView('cashier', this)">
+        <button class="nav-btn active" id="navCashier" onclick="switchView('cashier', this)">
             Cashier
         </button>
 
-        <button class="nav-btn" id="navBoard"
-            onclick="switchView('board', this)">
+        <button class="nav-btn" id="navBoard" onclick="switchView('board', this)">
             Kitchen Board
         </button>
 
-        <button class="nav-btn" id="navExpenses"
-            onclick="switchView('expenses', this)"
+        <button class="nav-btn" id="navExpenses" onclick="switchView('expenses', this)"
             style="background:#c0392b;color:white;">
             Expenses &amp; Purchases
         </button>
 
-        <button class="nav-btn" id="navSales"
-            onclick="switchView('sales', this)">
+        <button class="nav-btn" id="navSales" onclick="switchView('sales', this)">
             Reports
         </button>
 
-        <button class="nav-btn" id="navStock"
-            onclick="switchView('stock', this)">
+        <button class="nav-btn" id="navStock" onclick="switchView('stock', this)">
             Stock
         </button>
 
-        <button class="nav-btn" id="navHawalk"
-            onclick="switchView('hawalk', this)"
+        <button class="nav-btn" id="navHawalk" onclick="switchView('hawalk', this)"
             style="background:#8e44ad;color:white;">
             Hawalk
         </button>
 
-        <button class="nav-btn" id="navWorkers"
-            onclick="switchView('workers', this)"
+        <button class="nav-btn" id="navWorkers" onclick="switchView('workers', this)"
             style="background:#8e44ad;color:white;">
             Workers
+        </button>
+
+        <button class="nav-btn" id="navCustomers" onclick="switchView('customers', this)" style="display:none;">
+            👥 Customers
         </button>
 
         <!-- ONLINE USERS -->
@@ -87,26 +78,25 @@
             </span>
         </div>
 
-        <button class="nav-btn" id="navGamiya"
-            onclick="switchView('gamiya', this)"
+        <button class="nav-btn" id="navGamiya" onclick="switchView('gamiya', this)"
             style="background:#16a085;color:white;">
             Gam3ya
         </button>
 
-        <button class="nav-btn" id="navSettings"
-            onclick="switchView('settings', this)"
+        <button class="nav-btn" id="navSettings" onclick="switchView('settings', this)"
             style="background:#2c3e50;color:#f1c40f;">
             Settings
         </button>
 
         <!-- THEME -->
-        <button
-            type="button"
-            id="tuxThemeToggle"
-            class="nav-btn"
-            onclick="toggleTuxTheme()"
+        <button type="button" id="tuxThemeToggle" class="nav-btn" onclick="toggleTuxTheme()"
             title="Switch between light and dark mode">
             ☀️ Light Mode
+        </button>
+
+        <button type="button" id="toggleFullscreenBtn" class="nav-btn"
+            onclick="toggleTuxFullscreen()" aria-label="Enter fullscreen">
+            ⛶ Fullscreen
         </button>
 
         <!-- SHIFT CONTROLS -->
@@ -116,17 +106,11 @@
                 Shift Not Started
             </span>
 
-            <button
-                class="shift-btn shift-start"
-                id="startShiftBtn"
-                onclick="startShift()">
+            <button class="shift-btn shift-start" id="startShiftBtn" onclick="startShift()">
                 ▶ Start Shift
             </button>
 
-            <button
-                class="shift-btn shift-end"
-                id="endShiftBtn"
-                onclick="endShift()">
+            <button class="shift-btn shift-end" id="endShiftBtn" onclick="endShift()">
                 ■ End Shift
             </button>
 
@@ -139,17 +123,11 @@
                 Not Logged In
             </span>
 
-            <button
-                class="staff-login-btn"
-                id="staffLoginBtn"
-                onclick="openStaffLogin()">
+            <button class="staff-login-btn" id="staffLoginBtn" onclick="openStaffLogin()">
                 👤 Staff Login
             </button>
 
-            <button
-                class="staff-logout-btn"
-                id="staffLogoutBtn"
-                onclick="openStaffLogout()">
+            <button class="staff-logout-btn" id="staffLogoutBtn" onclick="openStaffLogout()">
                 Logout
             </button>
 
@@ -163,4 +141,3 @@
     </div>
 
 </div>
-

@@ -15,6 +15,42 @@ function canManageStock() {
   return role === 'tuxadmin';
 }
 
+function canManageExpenses() {
+  const role = getActiveRole();
+
+  return role === 'admin' || role === 'tuxadmin';
+}
+
+function canManageStockSettings() {
+  const role = getActiveRole();
+
+  return role === 'admin' || role === 'tuxadmin';
+}
+
+function requireExpenseManagementPermission() {
+  if (!canManageExpenses()) {
+    alert(
+      'Permission denied. Only Admin or TUX Admin can add or delete expenses and purchases.'
+    );
+
+    return false;
+  }
+
+  return true;
+}
+
+function requireStockSettingsPermission() {
+  if (!canManageStockSettings()) {
+    alert(
+      'Permission denied. Only Admin or TUX Admin can change Stock Settings & Min Limits.'
+    );
+
+    return false;
+  }
+
+  return true;
+}
+
 function requireStockManagementPermission() {
   if (!canManageStock()) {
     alert(
@@ -86,6 +122,41 @@ async function openAddStockModal() {
     'Stock item added successfully!'
   );
 
+}
+
+function updateExpenseShiftAvailability() {
+  const shiftIsActive =
+    Boolean(getActiveExpenseShiftId());
+
+  const canRecordExpense =
+    shiftIsActive &&
+    typeof getActiveRole === 'function' &&
+    Boolean(getActiveRole());
+
+  [
+    'expStockKey',
+    'expName',
+    'expQty',
+    'expCost',
+    'expNotes',
+    'saveExpenseBtn'
+  ].forEach(function (id) {
+    const control = document.getElementById(id);
+
+    if (control) {
+      control.disabled = !canRecordExpense;
+    }
+  });
+
+  const notice =
+    document.getElementById('expenseShiftNotice');
+
+  if (notice) {
+    notice.textContent = shiftIsActive
+      ? 'Expenses entered now are attached to this shift and saved in its shift report.'
+      : 'Start a shift before recording an expense. Saved expense history remains available below.';
+    notice.style.color = shiftIsActive ? '#2ecc71' : '#f1c40f';
+  }
 }
 
 
@@ -292,7 +363,7 @@ function renderStockSettings() {
   if (!tbody) return;
 
   const isViewOnly =
-    !canManageStock();
+    !canManageStockSettings();
 
   const dis =
     isViewOnly
@@ -402,7 +473,7 @@ async function updateStockSettings(
   key
 ) {
 
-  if (!requireStockManagementPermission()) {
+  if (!requireStockSettingsPermission()) {
 
     return;
 
@@ -552,10 +623,14 @@ function onExpenseItemSelect() {
 
 async function saveExpense() {
 
-  if (!requireStockManagementPermission()) {
+  if (!requireExpenseManagementPermission()) {
 
     return;
 
+  }
+
+  if (!requireActiveExpenseShift()) {
+    return;
   }
 
   let stockKey =
@@ -817,6 +892,8 @@ async function saveExpense() {
 
 function renderExpensesTable() {
 
+  updateExpenseShiftAvailability();
+
   const tbody =
     document.getElementById(
       'expensesTableBody'
@@ -942,7 +1019,7 @@ function renderExpensesTable() {
           <td>
 
             ${
-              canManageStock()
+              canManageExpenses()
                 ? `
                   <button
                     onclick="deleteExpense('${exp.id}')"
@@ -997,7 +1074,7 @@ async function deleteExpense(
   expenseId
 ) {
 
-  if (!requireStockManagementPermission()) {
+  if (!requireExpenseManagementPermission()) {
 
     return;
 

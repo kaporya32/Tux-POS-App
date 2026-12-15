@@ -109,7 +109,7 @@ function buildGamiyaHtml(
 ) {
 
   if (
-    !summary ||
+    !Array.isArray(summary) ||
     summary.length === 0
   ) {
 

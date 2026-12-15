@@ -1719,18 +1719,27 @@ async function deductStockForOrder(ord, action = 'deduct') {
       ''
     ).trim();
 
+    // Skip items without product IDs.
+    // They remain in the order but do not require stock deduction.
     if (!productId) {
-      console.error(
-        'TUX POS — Order item has no product ID.',
+
+      const productName =
+        orderItem.product_name ||
+        orderItem.productName ||
+        orderItem.name ||
+        'Unknown item';
+
+      skippedProducts.push({
+        productId: null,
+        productName
+      });
+
+      console.info(
+        'TUX POS — Stock deduction skipped: item has no product ID.',
         orderItem
       );
 
-      alert(
-        'Could not deduct stock.\n\n' +
-        'An order item is missing its product ID.'
-      );
-
-      return false;
+      continue;
     }
 
     const productName =
@@ -2179,7 +2188,6 @@ async function deductStockForOrder(ord, action = 'deduct') {
           p_account_id: accountId,
           p_session_token: sessionToken,
           p_action: action
-
         }
       );
 

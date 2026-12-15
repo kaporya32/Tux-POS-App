@@ -1,6 +1,6 @@
 /* =========================================================
    TUX POS — NAVBAR THEME TOGGLE
-   Applies theme to Navbar + Cashier only
+   Applies theme across the application
    Saves selection in localStorage
    ========================================================= */
 
@@ -21,6 +21,12 @@ function setTuxTheme(theme) {
 
   const cashier =
     document.getElementById('cashier-view');
+
+  const root = document.documentElement;
+
+  if (root) {
+    root.setAttribute('data-theme', selectedTheme);
+  }
 
   if (navbar) {
     navbar.setAttribute(
@@ -107,6 +113,7 @@ function toggleTuxTheme() {
     document.getElementById('cashier-view');
 
   const currentTheme =
+    document.documentElement?.getAttribute('data-theme') ||
     navbar?.getAttribute('data-theme') ||
     cashier?.getAttribute('data-theme') ||
     getSavedTuxTheme();

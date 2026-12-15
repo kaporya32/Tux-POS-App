@@ -51,12 +51,6 @@ window.addEventListener(
     }
 
     if (
-      typeof renderSelectedWorker === 'function'
-    ) {
-      renderSelectedWorker();
-    }
-
-    if (
       typeof updateStaffUI === 'function'
     ) {
       updateStaffUI();
@@ -94,6 +88,44 @@ window.addEventListener(
       typeof updateStaffUI === 'function'
     ) {
       updateStaffUI();
+    }
+
+  }
+);
+
+/* =========================================================
+   CUSTOMER VIEW AND AUTOCOMPLETE ORDER UPDATES
+   ========================================================= */
+
+window.addEventListener(
+  'tux-orders-realtime-updated',
+  async function () {
+
+    if (typeof window.markCustomersViewStale === 'function') {
+      window.markCustomersViewStale();
+    }
+
+    const customersView =
+      document.getElementById('customers-view');
+
+    if (
+      customersView &&
+      customersView.classList.contains('active') &&
+      typeof renderCustomersView === 'function'
+    ) {
+      await renderCustomersView(true);
+
+      if (
+        typeof window.refreshCurrentCustomerProfile === 'function'
+      ) {
+        await window.refreshCurrentCustomerProfile();
+      }
+    }
+
+    if (
+      typeof window.refreshCashierCustomerSuggestions === 'function'
+    ) {
+      window.refreshCashierCustomerSuggestions();
     }
 
   }

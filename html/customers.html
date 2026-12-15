@@ -1,0 +1,169 @@
+
+<section id="customers-view" class="view-section customers-page">
+
+  <div class="customers-header">
+    <div>
+      <h2>Customers</h2>
+      <p>Manage your TUX customers and their information.</p>
+    </div>
+  </div>
+
+  <div class="customers-stats">
+    <div class="customer-stat-card">
+      <span>Total Customers</span>
+      <strong id="totalCustomers">0</strong>
+    </div>
+
+    <div class="customer-stat-card">
+      <span>Total Completed Orders</span>
+      <strong id="totalCustomerOrders">0</strong>
+    </div>
+
+    <div class="customer-stat-card">
+      <span>Total Customer Spending</span>
+      <strong id="totalCustomerSpending">0 EGP</strong>
+    </div>
+  </div>
+
+  <div class="customers-toolbar">
+    <input
+      type="search"
+      id="customerSearch"
+      placeholder="Search by name or phone..."
+    >
+  </div>
+
+  <div id="customerFormContainer" class="customer-form-container" hidden>
+    <h3 id="customerFormTitle">Add Customer</h3>
+
+    <form id="customerForm">
+
+      <input type="hidden" id="customerId">
+
+      <div class="customer-form-grid">
+
+        <label>
+          Customer Name *
+          <input
+            type="text"
+            id="customerName"
+            required
+            maxlength="150"
+            placeholder="Enter customer name"
+          >
+        </label>
+
+        <label>
+          Phone Number
+          <input
+            type="tel"
+            id="customerPhone"
+            maxlength="30"
+            placeholder="Enter phone number"
+          >
+        </label>
+
+        <label class="customer-full-width">
+          Address
+          <input
+            type="text"
+            id="customerAddress"
+            maxlength="500"
+            placeholder="Enter customer address"
+          >
+        </label>
+
+        <label class="customer-full-width">
+          Notes
+          <textarea
+            id="customerNotes"
+            rows="3"
+            maxlength="2000"
+            placeholder="Additional information..."
+          ></textarea>
+        </label>
+
+      </div>
+
+      <div class="customer-form-actions">
+        <button type="submit" class="customer-primary-btn" id="saveCustomerBtn">
+          Save Customer
+        </button>
+
+        <button type="button" id="cancelCustomerBtn" class="customer-secondary-btn">
+          Cancel
+        </button>
+      </div>
+
+    </form>
+  </div>
+
+  <div class="customers-table-container">
+
+    <table class="customers-table">
+
+      <thead>
+        <tr>
+          <th>Customer</th>
+          <th>Phone</th>
+          <th>Address</th>
+          <th>Added</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+
+      <tbody id="customersTableBody">
+        <tr>
+          <td colspan="5" class="customer-empty">
+            Loading customers...
+          </td>
+        </tr>
+      </tbody>
+
+    </table>
+
+  </div>
+
+  <!-- CUSTOMER PROFILE -->
+
+  <div id="customerProfileContainer" class="customer-profile-container" hidden>
+
+    <div class="customer-profile-header">
+      <div>
+        <h2 id="profileCustomerName">Customer Name</h2>
+        <p id="profileCustomerPhone">Phone</p>
+      </div>
+
+      <button type="button" id="closeCustomerProfileBtn">
+        ← Back to Customers
+      </button>
+    </div>
+
+    <div class="customer-profile-stats">
+
+      <div class="customer-stat-card">
+        <span>Completed Orders</span>
+        <strong id="profileOrderCount">0</strong>
+      </div>
+
+      <div class="customer-stat-card">
+        <span>Total Spent</span>
+        <strong id="profileTotalSpent">0 EGP</strong>
+      </div>
+
+      <div class="customer-stat-card">
+        <span>Average Order</span>
+        <strong id="profileAverageOrder">0 EGP</strong>
+      </div>
+
+    </div>
+
+    <h3>Order History</h3>
+
+    <div id="customerOrderHistory" class="customer-order-history">
+      Loading order history...
+    </div>
+
+  </div>
+
+</section>

@@ -84,18 +84,17 @@ function renderSalesReport() {
        CURRENT SHIFT EXPENSES
        ===================================================== */
 
-    let totalExpenses = 0;
+    const currentShiftExpenses =
+        typeof getReportExpensesForCurrentShift === 'function'
+            ? getReportExpensesForCurrentShift()
+            : [];
 
-    if (Array.isArray(expensesList)) {
-
-        expensesList.forEach(function (expense) {
-
-            totalExpenses +=
-                Number(expense.cost || 0);
-
-        });
-
-    }
+    const totalExpenses =
+        Array.isArray(currentShiftExpenses)
+            ? currentShiftExpenses.reduce(function (total, expense) {
+                return total + Number(expense.cost || 0);
+            }, 0)
+            : 0;
 
 
     /* =====================================================

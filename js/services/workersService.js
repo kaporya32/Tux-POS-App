@@ -306,7 +306,7 @@ async function endAdminAttendanceSession(adminId) {
 
   try {
     const {
-      data: session,
+      data: sessions,
       error: findError
     } = await supabaseClient
       .from('attendance')
@@ -314,9 +314,7 @@ async function endAdminAttendanceSession(adminId) {
       .eq('worker_id', adminId)
       .eq('status', 'working')
       .is('check_out', null)
-      .order('check_in', { ascending: false })
-      .limit(1)
-      .maybeSingle();
+      .order('check_in', { ascending: true });
 
     if (findError) {
       console.error(
@@ -332,14 +330,14 @@ async function endAdminAttendanceSession(adminId) {
       return false;
     }
 
-    if (!session) {
+    if (!sessions || sessions.length === 0) {
       console.warn(
         'TUX POS — No open Admin attendance record found.',
         { adminId }
       );
 
       alert(
-        'No open Admin attendance record was found.\n\n' +
+        'No open Admin attendance records were found.\n\n' +
         'Admin ID: ' + adminId + '\n\n' +
         'The Admin will remain logged in so attendance is not silently skipped.'
       );
@@ -347,77 +345,43 @@ async function endAdminAttendanceSession(adminId) {
       return false;
     }
 
-    const checkOut = new Date();
-    const checkIn = new Date(session.check_in);
+    const logoutTime = new Date();
 
-    const hours = Math.max(
-      0,
-      (checkOut.getTime() - checkIn.getTime()) / 3600000
-    );
-
-    const {
-      data: updatedSession,
-      error: updateError
-    } = await supabaseClient
-      .from('attendance')
-      .update({
-        check_out: checkOut.toISOString(),
-        hours: Number(hours.toFixed(2)),
-        status: 'completed'
-      })
-      .eq('id', session.id)
-      .eq('worker_id', adminId)
-      .is('check_out', null)
-      .select()
-      .maybeSingle();
-
-    if (updateError) {
-      console.error(
-        'TUX POS — Failed to update Admin attendance:',
-        updateError
+    for (let index = 0; index < sessions.length; index += 1) {
+      const session = sessions[index];
+      const nextSession = sessions[index + 1];
+      const nextCheckIn = nextSession
+        ? new Date(nextSession.check_in)
+        : null;
+      const checkOutAt =
+        nextCheckIn &&
+        !Number.isNaN(nextCheckIn.getTime()) &&
+        nextCheckIn < logoutTime
+          ? nextCheckIn
+          : logoutTime;
+      const hours = calculateWorkedHours(
+        session.check_in,
+        checkOutAt
       );
 
-      alert(
-        'Could not close Admin attendance.\n\n' +
-        (updateError.message || JSON.stringify(updateError))
+      await closeAttendanceSession(
+        session.id,
+        hours,
+        {
+          allowLogout: true,
+          checkOutAt: checkOutAt,
+          suppressUiUpdate: true
+        }
       );
-
-      return false;
-    }
-
-    if (!updatedSession) {
-      console.error(
-        'TUX POS — Attendance update returned no record.',
-        { sessionId: session.id, adminId }
-      );
-
-      alert(
-        'The attendance record was found, but Supabase did not confirm the update.\n\n' +
-        'Attendance ID: ' + session.id
-      );
-
-      return false;
     }
 
     console.log(
       'TUX POS — Admin attendance checkout successful:',
-      updatedSession
+      { adminId, closedSessions: sessions.length }
     );
 
     if (typeof loadAllAttendance === 'function') {
       await loadAllAttendance();
-    }
-
-    if (typeof renderWorkersView === 'function') {
-      renderWorkersView();
-    }
-
-    if (typeof renderSelectedWorker === 'function') {
-      renderSelectedWorker();
-    }
-
-    if (typeof renderTodayWorkers === 'function') {
-      renderTodayWorkers();
     }
 
     window.dispatchEvent(
@@ -613,6 +577,18 @@ function startAttendanceRealtime() {
           status
         );
 
+        if (status === 'SUBSCRIBED') {
+          scheduleAttendanceRealtimeRefresh();
+        } else if (
+          status === 'CHANNEL_ERROR' ||
+          status === 'TIMED_OUT'
+        ) {
+          console.error(
+            'TUX POS — Attendance realtime connection needs to recover:',
+            status
+          );
+        }
+
       });
 
 }
@@ -708,45 +684,14 @@ function scheduleAttendanceRealtimeRefresh() {
           await loadAllAttendance();
 
 
-          /*
-           * Refresh attendance displays only.
-           * Do not overwrite this device's login session.
-           */
-
-
-          if (
-            typeof renderWorkersView ===
-            'function'
-          ) {
-
-            renderWorkersView();
-
-          }
-
-
-          if (
-            typeof renderSelectedWorker ===
-            'function'
-          ) {
-
-            renderSelectedWorker();
-
-          }
-
-
-          if (
-            typeof updateStaffUI ===
-            'function'
-          ) {
-
-            updateStaffUI();
-
-          }
-
-
           window.dispatchEvent(
             new CustomEvent(
-              'tux-attendance-updated'
+              'tux-attendance-updated',
+              {
+                detail: {
+                  source: 'realtime'
+                }
+              }
             )
           );
 
@@ -1523,6 +1468,10 @@ if (
 
   }
 
+  window.dispatchEvent(
+    new CustomEvent('tux-attendance-updated')
+  );
+
 
   /* =======================================================
      LOG SUCCESS
@@ -1592,8 +1541,15 @@ async function closeAttendanceSession(
      PREPARE CHECK-OUT DATA
      ======================================================= */
 
-  const checkOut =
-    new Date().toISOString();
+  const checkOutDate = options.checkOutAt
+    ? new Date(options.checkOutAt)
+    : new Date();
+
+  if (Number.isNaN(checkOutDate.getTime())) {
+    throw new Error('Invalid attendance check-out time.');
+  }
+
+  const checkOut = checkOutDate.toISOString();
 
   const finalHours =
     Number(hours || 0);
@@ -1781,6 +1737,12 @@ async function closeAttendanceSession(
 
   }
 
+  if (options.suppressUiUpdate !== true) {
+    window.dispatchEvent(
+      new CustomEvent('tux-attendance-updated')
+    );
+  }
+
 
   /* =======================================================
      RETURN UPDATED ATTENDANCE RECORD
@@ -1828,7 +1790,7 @@ async function endAttendanceSession(workerId) {
       : [];
 
 
-  const activeRecord =
+  const activeRecords =
     attendance
       .filter(
         record =>
@@ -1838,12 +1800,12 @@ async function endAttendanceSession(workerId) {
       )
       .sort(
         (a, b) =>
-          new Date(b.checkIn).getTime() -
-          new Date(a.checkIn).getTime()
-      )[0];
+          new Date(a.checkIn).getTime() -
+          new Date(b.checkIn).getTime()
+      );
 
 
-  if (!activeRecord) {
+  if (activeRecords.length === 0) {
 
     throw new Error(
       'No active attendance session found for this worker.'
@@ -1853,36 +1815,52 @@ async function endAttendanceSession(workerId) {
 
 
   /* =======================================================
-     CALCULATE CHECK-OUT HOURS
+     CLOSE ALL OPEN ATTENDANCE SESSIONS
      ======================================================= */
 
-  const checkOut =
-    new Date().toISOString();
+  const logoutTime = new Date();
+  let closedCount = 0;
+  let lastClosedRecord = null;
 
+  try {
+    for (let index = 0; index < activeRecords.length; index += 1) {
+      const activeRecord = activeRecords[index];
+      const nextRecord = activeRecords[index + 1];
+      const nextCheckIn = nextRecord
+        ? new Date(nextRecord.checkIn)
+        : null;
+      const checkOutAt =
+        nextCheckIn &&
+        !Number.isNaN(nextCheckIn.getTime()) &&
+        nextCheckIn < logoutTime
+          ? nextCheckIn
+          : logoutTime;
+      const hours = calculateWorkedHours(
+        activeRecord.checkIn,
+        checkOutAt
+      );
 
-  const hours =
-    Math.max(
-      0,
-      Number(
-        calculateWorkedHours(
-          activeRecord.checkIn,
-          checkOut
-        )
-      ) || 0
-    );
+      lastClosedRecord = await closeAttendanceSession(
+        activeRecord.id,
+        hours,
+        {
+          allowLogout: true,
+          checkOutAt: checkOutAt,
+          suppressUiUpdate: true
+        }
+      );
 
-
-  /* =======================================================
-     CLOSE ATTENDANCE SESSION DURING LOGOUT
-     ======================================================= */
-
-  return await closeAttendanceSession(
-    activeRecord.id,
-    hours,
-    {
-      allowLogout: true
+      closedCount += 1;
     }
-  );
+  } finally {
+    if (closedCount > 0) {
+      window.dispatchEvent(
+        new CustomEvent('tux-attendance-updated')
+      );
+    }
+  }
+
+  return lastClosedRecord;
 
 }
 

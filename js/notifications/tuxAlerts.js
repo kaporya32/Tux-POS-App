@@ -12,6 +12,7 @@ let tuxAlertIsOpen = false;
 let tuxAlertCurrentResolve = null;
 let tuxAlertActiveKeyHandler = null;
 let tuxAlertActiveInput = null;
+let tuxAlertModalObserver = null;
 
 
 /* =========================================================
@@ -247,19 +248,27 @@ function processTuxAlertQueue() {
         !cancelButton
     ) {
 
-        console.error(
-            'TUX POS — Notification modal HTML is missing.'
-        );
+        if (!tuxAlertModalObserver && document.documentElement) {
+            tuxAlertModalObserver = new MutationObserver(function () {
+                if (
+                    document.getElementById('tuxAlertModal') &&
+                    document.getElementById('tuxAlertConfirmBtn') &&
+                    document.getElementById('tuxAlertCancelBtn')
+                ) {
+                    tuxAlertModalObserver.disconnect();
+                    tuxAlertModalObserver = null;
+                    processTuxAlertQueue();
+                }
+            });
 
-        const pending = tuxAlertQueue.splice(0);
-
-        pending.forEach(function (item) {
-
-            item.resolve(
-                item.type === 'prompt' ? null : false
+            tuxAlertModalObserver.observe(
+                document.documentElement,
+                {
+                    childList: true,
+                    subtree: true
+                }
             );
-
-        });
+        }
 
         return;
 
@@ -663,22 +672,13 @@ function detectTuxAlertType(message) {
         return;
     }
 
-    const originalBrowserAlert = window.alert.bind(window);
-
     window.alert = function tuxGlobalAlert(message) {
 
         const notificationMessage = String(message ?? '');
 
         try {
 
-            if (
-
-                typeof window.tuxAlert === 'function' &&
-
-                document.getElementById('tuxAlertModal')
-
-            ) {
-
+            if (typeof window.tuxAlert === 'function') {
                 const type = detectTuxAlertType(
                     notificationMessage
                 );
@@ -689,19 +689,21 @@ function detectTuxAlertType(message) {
                 );
 
                 return;
-
             }
+
+            console.error(
+                'TUX POS — TuxAlert is not available for this notification:',
+                notificationMessage
+            );
 
         } catch (error) {
 
             console.error(
-                'TUX POS — Beautiful alert failed:',
+                'TUX POS — TuxAlert failed:',
                 error
             );
 
         }
-
-        originalBrowserAlert(notificationMessage);
 
     };
 

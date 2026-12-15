@@ -232,6 +232,24 @@ function canEditAdminReports() {
 
 }
 
+function hasActiveAdminReportShift() {
+  return Boolean(
+    typeof currentShift !== 'undefined' &&
+    currentShift &&
+    currentShift.active === true &&
+    currentShift.supabaseId
+  );
+}
+
+function requireActiveAdminReportShift() {
+  if (hasActiveAdminReportShift()) {
+    return true;
+  }
+
+  alert('Start a shift before adding cash to Admin Reports.');
+  return false;
+}
+
 
 /* =========================================================
    CHECK TUX ADMIN RESET PERMISSION
@@ -763,6 +781,10 @@ function openAdminReportEditPanel() {
 
   }
 
+  if (!requireActiveAdminReportShift()) {
+    return;
+  }
+
 
   ensureAdminReportFinance();
 
@@ -873,6 +895,10 @@ async function saveAdminReportEditPanel() {
 
     return;
 
+  }
+
+  if (!requireActiveAdminReportShift()) {
+    return;
   }
 
 

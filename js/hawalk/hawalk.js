@@ -9,6 +9,8 @@
    HELPERS
    ========================================================= */
 
+const hawalkWorkerRequestDraft = new Map();
+
 function formatHawalkNumber(value) {
 
   const number = Number(value || 0);
@@ -300,6 +302,8 @@ async function renderHawalkWorkerRequestTable() {
 
   }
 
+  const worker = getCurrentHawalkWorker();
+  const workerId = worker ? String(worker.id) : '';
 
   tbody.innerHTML = '';
 
@@ -486,6 +490,12 @@ async function renderHawalkWorkerRequestTable() {
       input.dataset.stockItemId =
         String(item.id);
 
+      const requestDraftKey =
+        workerId + ':' + String(item.id);
+
+      input.dataset.requestDraftKey =
+        requestDraftKey;
+
 
       input.dataset.itemName =
         String(item.name || '');
@@ -509,8 +519,35 @@ async function renderHawalkWorkerRequestTable() {
         step;
 
 
+      const savedQuantity =
+        hawalkWorkerRequestDraft.get(requestDraftKey);
+
+      let restoredQuantity = '0';
+
+      if (savedQuantity !== undefined) {
+        restoredQuantity = String(savedQuantity);
+
+        if (restoredQuantity !== '') {
+          const numericQuantity = Number(restoredQuantity);
+
+          restoredQuantity = formatHawalkNumber(
+            Number.isFinite(numericQuantity)
+              ? Math.min(
+                  Math.max(numericQuantity, 0),
+                  current
+                )
+              : 0
+          );
+        }
+      }
+
       input.value =
-        '0';
+        restoredQuantity;
+
+      hawalkWorkerRequestDraft.set(
+        requestDraftKey,
+        restoredQuantity
+      );
 
 
       input.placeholder =
@@ -579,6 +616,11 @@ async function renderHawalkWorkerRequestTable() {
             input.value =
               '0';
 
+            hawalkWorkerRequestDraft.set(
+              requestDraftKey,
+              input.value
+            );
+
             return;
 
           }
@@ -594,6 +636,11 @@ async function renderHawalkWorkerRequestTable() {
               );
 
           }
+
+          hawalkWorkerRequestDraft.set(
+            requestDraftKey,
+            input.value
+          );
 
         }
       );
@@ -785,7 +832,7 @@ async function submitHawalkRequest() {
 
 
   const confirmed =
-    confirm(
+    await tuxConfirm(
       'Send this Hawalk request?\n\n' +
       summary +
       '\n\n' +
@@ -828,13 +875,18 @@ async function submitHawalkRequest() {
         input.value =
           '0';
 
+        hawalkWorkerRequestDraft.delete(
+          input.dataset.requestDraftKey
+        );
+
       }
     );
 
 
-    alert(
+    await tuxAlert(
       'Hawalk request sent successfully!\n\n' +
-      'Admin can now review your request.'
+      'Admin can now review your request.',
+      'success'
     );
 
 
@@ -856,12 +908,13 @@ async function submitHawalkRequest() {
     );
 
 
-    alert(
+    await tuxAlert(
       'Could not submit the Hawalk request.\n\n' +
       (
         error.message ||
         'Unknown error.'
-      )
+      ),
+      'error'
     );
 
 
@@ -1781,7 +1834,10 @@ async function submitHawalkOtherRequest() {
     typeof getActiveRole === 'function' &&
     String(getActiveRole()).trim().toLowerCase() !== 'worker'
   ) {
-    alert('Only a Worker can submit this request.');
+    await tuxAlert(
+      'Only a Worker can submit this request.',
+      'warning'
+    );
     return;
   }
 
@@ -1794,7 +1850,10 @@ async function submitHawalkOtherRequest() {
   );
 
   if (!type || !quantity || !submitButton) {
-    alert('The Other Request form could not be found.');
+    await tuxAlert(
+      'The Other Request form could not be found.',
+      'error'
+    );
     return;
   }
 
@@ -1802,7 +1861,7 @@ async function submitHawalkOtherRequest() {
   const requestType = type.value.trim();
 
   if (!requestType) {
-    alert('Please enter the request type.');
+    await tuxAlert('Please enter the request type.', 'warning');
     type.focus();
     return;
   }
@@ -1816,13 +1875,16 @@ async function submitHawalkOtherRequest() {
     !Number.isFinite(requestQuantity) ||
     requestQuantity <= 0
   ) {
-    alert('Please enter a quantity greater than zero.');
+    await tuxAlert(
+      'Please enter a quantity greater than zero.',
+      'warning'
+    );
     quantity.focus();
     return;
   }
 
   // Confirm submission.
-  const confirmed = confirm(
+  const confirmed = await tuxConfirm(
     'Submit this Other Request?\n\n' +
     'Request Type: ' + requestType + '\n' +
     'Quantity: ' + requestQuantity + '\n\n' +
@@ -1848,9 +1910,10 @@ async function submitHawalkOtherRequest() {
     type.value = '';
     quantity.value = '';
 
-    alert(
+    await tuxAlert(
       'Other Request submitted successfully.\n\n' +
-      'Admin can now review it.'
+      'Admin can now review it.',
+      'success'
     );
 
     // Refresh the requests list.
@@ -1865,9 +1928,10 @@ async function submitHawalkOtherRequest() {
       error
     );
 
-    alert(
+    await tuxAlert(
       'Could not submit the request.\n\n' +
-      (error.message || 'Unknown error.')
+      (error.message || 'Unknown error.'),
+      'error'
     );
 
   } finally {
@@ -2333,11 +2397,14 @@ async function acceptHawalkOtherRequestFromUI(requestId) {
     typeof getActiveRole === 'function' &&
     !['admin', 'tuxadmin'].includes(getActiveRole())
   ) {
-    alert('Only Admin or Tux Admin can accept this request.');
+    await tuxAlert(
+      'Only Admin or Tux Admin can accept this request.',
+      'warning'
+    );
     return;
   }
 
-  const confirmed = confirm(
+  const confirmed = await tuxConfirm(
     'Accept this Other Request?\n\n' +
     'This will only change its status to Accepted.\n\n' +
     'No expense or stock item will be created automatically.'
@@ -2350,10 +2417,11 @@ async function acceptHawalkOtherRequestFromUI(requestId) {
   try {
     await acceptHawalkOtherRequest(requestId);
 
-    alert(
+    await tuxAlert(
       'Request accepted.\n\n' +
       'Its status has been updated. ' +
-      'Add the expense or stock item manually if required.'
+      'Add the expense or stock item manually if required.',
+      'success'
     );
 
     await renderHawalkOtherRequestsUI();
@@ -2364,9 +2432,10 @@ async function acceptHawalkOtherRequestFromUI(requestId) {
       error
     );
 
-    alert(
+    await tuxAlert(
       'Could not accept the request.\n\n' +
-      (error.message || 'Unknown error.')
+      (error.message || 'Unknown error.'),
+      'error'
     );
   }
 }
@@ -2382,11 +2451,14 @@ async function declineHawalkOtherRequestFromUI(requestId) {
     typeof getActiveRole === 'function' &&
     !['admin', 'tuxadmin'].includes(getActiveRole())
   ) {
-    alert('Only Admin or Tux Admin can decline this request.');
+    await tuxAlert(
+      'Only Admin or Tux Admin can decline this request.',
+      'warning'
+    );
     return;
   }
 
-  const confirmed = confirm(
+  const confirmed = await tuxConfirm(
     'Decline this Other Request?\n\n' +
     'Its status will change to Declined.\n' +
     'Stock and expenses will remain unchanged.'
@@ -2399,7 +2471,7 @@ async function declineHawalkOtherRequestFromUI(requestId) {
   try {
     await declineHawalkOtherRequest(requestId);
 
-    alert('Other Request declined.');
+    await tuxAlert('Other Request declined.', 'success');
 
     await renderHawalkOtherRequestsUI();
 
@@ -2409,9 +2481,10 @@ async function declineHawalkOtherRequestFromUI(requestId) {
       error
     );
 
-    alert(
+    await tuxAlert(
       'Could not decline the request.\n\n' +
-      (error.message || 'Unknown error.')
+      (error.message || 'Unknown error.'),
+      'error'
     );
   }
 }

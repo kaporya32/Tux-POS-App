@@ -168,21 +168,21 @@
         style="width:100%; box-sizing:border-box;"
     >
 
-    <label style="
-        display:flex;
-        align-items:center;
-        gap:8px;
-        margin-top:10px;
-        cursor:pointer;
-        color:#f1c40f;
-    ">
-        <input
-            type="checkbox"
-            id="isDeliveryOrder"
-            onchange="toggleDeliveryCustomerFields()"
-        >
-        🚚 Delivery Order
-    </label>
+    <div class="cashier-order-toggles">
+        <label id="isDeliveryOrderLabel">
+            <input
+                type="checkbox"
+                id="isDeliveryOrder"
+                onchange="toggleDeliveryCustomerFields()"
+            >
+            🚚 Delivery Order
+        </label>
+
+        <label id="sendOrderWhatsAppLabel">
+            <input type="checkbox" id="sendOrderWhatsApp">
+            Send order details on WhatsApp
+        </label>
+    </div>
 
     <div id="deliveryCustomerFields" style="
         display:none;
@@ -195,25 +195,31 @@
         border-radius:6px;
     ">
 
-        <label>Customer Name:</label>
-        <input
-            type="text"
-            id="customerName"
-            placeholder="Enter customer name"
-        >
-
         <label>Customer Phone:</label>
         <input
             type="tel"
-            id="customerPhone"
-            placeholder="Enter customer phone number"
+            id="orderCustomerPhone"
+            maxlength="30"
+            placeholder="WhatsApp phone (include country code)"
+            list="orderCustomerSuggestions"
+            autocomplete="off"
+        >
+        <datalist id="orderCustomerSuggestions"></datalist>
+
+        <label>Customer Name:</label>
+        <input
+            type="text"
+            id="orderCustomerName"
+            maxlength="150"
+            placeholder="Enter customer name"
         >
 
         <label>Customer Address:</label>
         <textarea
-            id="customerAddress"
+            id="orderCustomerAddress"
             placeholder="Enter customer address"
             rows="3"
+            maxlength="500"
             style="width:100%;box-sizing:border-box;resize:vertical;"
         ></textarea>
 
@@ -272,47 +278,6 @@
                     </button>
 
                 </div>
-                <!-- ORDER NOTE -->
-
-                <div style="
-        margin:6px 0;
-        display:flex;
-        flex-direction:column;
-        gap:5px;
-    ">
-
-                    <button type="button" class="btn-action" id="writeOrderNoteBtn" onclick="openOrderNoteModal()"
-                        style="
-            width:100%;
-            background:#34495e;
-            border:1px solid #526a82;
-            color:#fff;
-        ">
-                        📝 Write Note
-                    </button>
-
-                    <div id="currentOrderNoteDisplay" style="
-            display:none;
-            padding:7px;
-            background:#252535;
-            border-left:3px solid #f1c40f;
-            border-radius:4px;
-            color:#f1c40f;
-            font-size:11px;
-            white-space:pre-wrap;
-            overflow-wrap:anywhere;
-        ">
-                    </div>
-
-                </div>
-
-
-
-
-
-
-
-
                 <!-- HAWALK -->
 
                 <div class="action-row">
@@ -320,20 +285,6 @@
                     <button class="btn-action" id="hawalkCashierBtn" style="background:#8e44ad;flex:1;"
                         onclick="openHawalkFromCashier()">
                         📦 Hawalk
-                    </button>
-
-                </div>
-
-
-                <!-- WHATSAPP -->
-
-                <div class="whatsapp-row">
-
-                    <input type="text" id="whatsappNumber" class="whatsapp-input"
-                        placeholder="WhatsApp No (e.g. 2010xxxxxxxx)">
-
-                    <button class="btn-whatsapp" onclick="sendToWhatsApp()">
-                        Send WhatsApp
                     </button>
 
                 </div>

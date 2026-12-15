@@ -8,42 +8,19 @@
    ADMIN VIEW-ONLY PROTECTION
    ========================================================= */
 
-function isTuxPosExpensesAdminReadOnly() {
-
-  return (
-    typeof adminActive !== 'undefined' &&
-    adminActive === true &&
-    !(
-      typeof tuxAdminActive !== 'undefined' &&
-      tuxAdminActive === true
-    )
-  );
-
-}
-
-
-
 function blockTuxPosExpensesMutation(action) {
-  if (!isTuxPosExpensesAdminReadOnly()) {
-    return false;
-  }
+  const role =
+    typeof getActiveRole === 'function'
+      ? getActiveRole()
+      : null;
 
-  const allowedAdminActions = [
-    'add expenses',
-    'delete expenses'
-  ];
-
-  if (
-    allowedAdminActions.includes(
-      String(action || '').trim().toLowerCase()
-    )
-  ) {
+  if (role === 'admin' || role === 'tuxadmin') {
     return false;
   }
 
   alert(
-    'Admin is view-only. You cannot ' +
-    action +
+    'Only Admin or TUX Admin can ' +
+    String(action || 'manage expenses') +
     '.'
   );
 
@@ -59,6 +36,27 @@ function blockTuxPosExpensesMutation(action) {
 
 let expensesRealtimeChannel = null;
 let expensesRealtimeRefreshTimer = null;
+
+function getActiveExpenseShiftId() {
+  if (
+    !currentShift ||
+    currentShift.active !== true ||
+    !currentShift.supabaseId
+  ) {
+    return null;
+  }
+
+  return String(currentShift.supabaseId);
+}
+
+function requireActiveExpenseShift() {
+  if (getActiveExpenseShiftId()) {
+    return true;
+  }
+
+  alert('Start a shift before recording an expense.');
+  return false;
+}
 
 
 /* =========================================================
@@ -398,6 +396,10 @@ async function createExpenseInSupabase(
 
   }
 
+  if (!requireActiveExpenseShift()) {
+    return null;
+  }
+
 
   try {
 
@@ -415,18 +417,7 @@ async function createExpenseInSupabase(
     }
 
 
-    let shiftId = null;
-
-
-    if (
-      currentShift &&
-      currentShift.supabaseId
-    ) {
-
-      shiftId =
-        currentShift.supabaseId;
-
-    }
+    const shiftId = getActiveExpenseShiftId();
 
 
     let workerId = null;
@@ -594,6 +585,13 @@ async function createExpenseInSupabase(
     expensesList.unshift(
       expenseRecord
     );
+
+    if (
+      typeof reportExpenses !== 'undefined' &&
+      Array.isArray(reportExpenses)
+    ) {
+      reportExpenses.unshift(expenseRecord);
+    }
 
 
     return expenseRecord;

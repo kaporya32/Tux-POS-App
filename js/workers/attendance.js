@@ -28,7 +28,7 @@ function getWorkerHoursForToday(worker) {
       } else if (record.checkIn) {
         total += calculateWorkedHours(
           record.checkIn,
-          getCurrentTime()
+          new Date()
         );
       }
     });
@@ -53,7 +53,7 @@ function getWorkerTotalHours(worker) {
 
     return total + calculateWorkedHours(
       record.checkIn,
-      getCurrentTime()
+      new Date()
     );
   }, 0);
 }
@@ -106,7 +106,7 @@ function getAttendanceRecordHours(record) {
 
   return calculateWorkedHours(
     record.checkIn,
-    getCurrentTime()
+    new Date()
   );
 }
 
