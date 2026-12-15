@@ -14,6 +14,7 @@ let reportSales = [];
 let reportExpenses = [];
 
 let reportExpensesLoadSucceeded = false;
+let reportsLoadPromise = null;
 
 /* =========================================================
    REPORTS REALTIME
@@ -366,41 +367,45 @@ async function loadReportExpensesFromSupabase() {
 
 async function loadReportsFromSupabase() {
 
-  console.log(
-    'TUX POS — Loading historical report data...'
-  );
+  if (reportsLoadPromise) {
+    return reportsLoadPromise;
+  }
+
+  reportsLoadPromise = (async function () {
+    console.log(
+      'TUX POS — Loading historical report data...'
+    );
 
 
-  const sales =
-    await loadReportSalesFromSupabase();
+    const [sales, expenses] = await Promise.all([
+      loadReportSalesFromSupabase(),
+      loadReportExpensesFromSupabase()
+    ]);
 
 
-  const expenses =
-    await loadReportExpensesFromSupabase();
+    console.log(
+      'TUX POS — Historical report sales loaded:',
+      sales.length
+    );
 
 
-  console.log(
-    'TUX POS — Historical report sales loaded:',
-    sales.length
-  );
+    console.log(
+      'TUX POS — Historical report expenses loaded:',
+      expenses.length
+    );
 
 
-  console.log(
-    'TUX POS — Historical report expenses loaded:',
-    expenses.length
-  );
+    return {
+      sales: sales,
+      expenses: expenses
+    };
+  })();
 
-
-  return {
-
-    sales:
-      sales,
-
-    expenses:
-      expenses
-
-  };
-
+  try {
+    return await reportsLoadPromise;
+  } finally {
+    reportsLoadPromise = null;
+  }
 }
 
 

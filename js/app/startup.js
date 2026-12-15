@@ -11,93 +11,201 @@ async function initializeApp() {
       'TUX POS — Starting application...'
     );
 
+    const menuLoadPromise = loadMenu().then(
+      function (result) {
+        return {
+          result: result
+        };
+      },
+      function (error) {
+        return {
+          error: error
+        };
+      }
+    );
+    const categoryColorsLoadPromise = loadCategoryColors();
+    const workersAndSessionLoadPromise = (async function () {
+      console.log(
+        'TUX POS — Loading workers from Supabase...'
+      );
 
-    /* =====================================================
-       WORKERS
-       ===================================================== */
+      await loadWorkersFromSupabase();
 
-    console.log(
-      'TUX POS — Loading workers from Supabase...'
+      console.log(
+        'TUX POS — Workers loaded:',
+        workersList
+      );
+
+      startWorkersRealtime();
+
+      console.log(
+        'TUX POS — Loading attendance from Supabase...'
+      );
+
+      await loadAllAttendance();
+
+      console.log(
+        'TUX POS — Attendance loaded.'
+      );
+
+      startAttendanceRealtime();
+
+      if (
+        typeof window.restoreLoginSession !== 'function'
+      ) {
+        throw new Error(
+          'TUX POS — restoreLoginSession is unavailable. ' +
+          'Check that auth.js loads before main.js.'
+        );
+      }
+
+      await window.restoreLoginSession();
+
+      console.log(
+        'TUX POS — Login session restored.'
+      );
+    })();
+
+    const shiftLoadPromise = (async function () {
+      console.log(
+        'TUX POS — Loading shift data from Supabase...'
+      );
+
+      await loadSavedShiftData();
+
+      console.log(
+        'TUX POS — Shift data loaded.'
+      );
+    })();
+
+    const stockAndRecipesLoadPromise = (async function () {
+      if (
+        typeof window.loadStockFromSupabase !== 'function'
+      ) {
+        throw new Error(
+          'TUX POS — loadStockFromSupabase is unavailable. ' +
+          'Check js/services/stockService.js.'
+        );
+      }
+
+      if (
+        typeof window.loadRecipesFromSupabase !== 'function'
+      ) {
+        throw new Error(
+          'TUX POS — loadRecipesFromSupabase is unavailable. ' +
+          'Check js/services/stockService.js.'
+        );
+      }
+
+      await Promise.all([
+        window.loadStockFromSupabase(),
+        window.loadRecipesFromSupabase()
+      ]);
+
+      console.log(
+        'TUX POS — Stock and recipes loaded:',
+        stockInventory,
+        recipes
+      );
+    })();
+
+    const gamiyaLoadPromise = (async function () {
+      console.log(
+        'TUX POS — Loading Gam3ya from Supabase...'
+      );
+
+      await loadGamiyaFromSupabase();
+
+      console.log(
+        'TUX POS — Gam3ya loaded:',
+        gamiyaOrders
+      );
+    })();
+
+    const hawalkLoadPromise = (async function () {
+      console.log(
+        'TUX POS — Loading Hawalk requests from Supabase...'
+      );
+
+      await loadHawalkRequestsFromSupabase();
+
+      console.log(
+        'TUX POS — Hawalk requests loaded:',
+        getHawalkRequests()
+      );
+    })();
+
+    const expensesLoadPromise = (async function () {
+      console.log(
+        'TUX POS — Loading expenses from Supabase...'
+      );
+
+      await loadExpensesFromSupabase();
+
+      console.log(
+        'TUX POS — Expenses loaded:',
+        expensesList
+      );
+    })();
+
+    const reportsLoadPromise = (async function () {
+      console.log(
+        'TUX POS — Loading historical reports from Supabase...'
+      );
+
+      await loadReportsFromSupabase();
+
+      console.log(
+        'TUX POS — Historical reports loaded.'
+      );
+    })();
+
+    const kitchenOrdersLoadPromise = shiftLoadPromise.then(
+      async function () {
+        if (
+          typeof window.loadKitchenOrdersFromSupabase !== 'function'
+        ) {
+          throw new Error(
+            'TUX POS — loadKitchenOrdersFromSupabase is unavailable. ' +
+            'Check js/kitchen/kitchen.js.'
+          );
+        }
+
+        await window.loadKitchenOrdersFromSupabase();
+
+        console.log(
+          'TUX POS — Kitchen orders loaded:',
+          kitchenOrders
+        );
+      }
     );
 
-    await loadWorkersFromSupabase();
-
     console.log(
-      'TUX POS — Workers loaded:',
-      workersList
+      'TUX POS — Loading application data concurrently...'
     );
 
-
-    /* =====================================================
-       START WORKERS REALTIME
-       ===================================================== */
-
-    console.log(
-      'TUX POS — Starting workers realtime...'
-    );
-
-    startWorkersRealtime();
-
-
-    /* =====================================================
-       ATTENDANCE
-       ===================================================== */
-
-    console.log(
-      'TUX POS — Loading attendance from Supabase...'
-    );
-
-    await loadAllAttendance();
-
-    console.log(
-      'TUX POS — Attendance loaded.'
-    );
-
-
-    /* =====================================================
-       START ATTENDANCE REALTIME
-       ===================================================== */
-
-    console.log(
-      'TUX POS — Starting attendance realtime...'
-    );
-
-    startAttendanceRealtime();
-
-
-    /* =====================================================
-       LOGIN SESSION
-       ===================================================== */
-
-    console.log(
-      'TUX POS — Restoring login session...'
-    );
+    const loadResults = await Promise.all([
+      menuLoadPromise,
+      categoryColorsLoadPromise,
+      workersAndSessionLoadPromise,
+      shiftLoadPromise,
+      stockAndRecipesLoadPromise,
+      gamiyaLoadPromise,
+      hawalkLoadPromise,
+      expensesLoadPromise,
+      reportsLoadPromise,
+      kitchenOrdersLoadPromise
+    ]);
+    const menuLoadResult = loadResults[0];
 
     if (
-      typeof window.restoreLoginSession !== 'function'
+      Object.prototype.hasOwnProperty.call(
+        menuLoadResult,
+        'error'
+      )
     ) {
-      throw new Error(
-        'TUX POS — restoreLoginSession is unavailable. ' +
-        'Check that auth.js loads before main.js.'
-      );
+      throw menuLoadResult.error;
     }
-
-    await window.restoreLoginSession();
-
-    console.log(
-      'TUX POS — Login session restored.'
-    );
-
-
-    /* =====================================================
-       MENU
-       ===================================================== */
-
-    console.log(
-      'TUX POS — Loading menu from Supabase...'
-    );
-
-    await loadMenu();
 
     console.log(
       'TUX POS — Menu loaded:',
@@ -109,250 +217,40 @@ async function initializeApp() {
       extrasItems
     );
 
-
-    /* =====================================================
-       CATEGORY COLORS
-       ===================================================== */
-
-    console.log(
-      'TUX POS — Loading category colors from Supabase...'
-    );
-
-    await loadCategoryColors();
-
-    console.log(
-      'TUX POS — Category colors loaded.'
-    );
-
-
-    /* =====================================================
-       START CATEGORY COLORS REALTIME
-       ===================================================== */
-
     console.log(
       'TUX POS — Starting category colors realtime...'
     );
-
     initializeCategoryColorsRealtime();
-
-
-    /* =====================================================
-       SHIFT
-       ===================================================== */
-
-    console.log(
-      'TUX POS — Loading shift data from Supabase...'
-    );
-
-    await loadSavedShiftData();
-
-    console.log(
-      'TUX POS — Shift data loaded.'
-    );
-
-
-    /* =====================================================
-       START SHIFTS REALTIME
-       ===================================================== */
 
     console.log(
       'TUX POS — Starting shifts realtime...'
     );
-
     startShiftsRealtime();
-
-
-    /* =====================================================
-       STOCK
-       ===================================================== */
-
-    console.log(
-      'TUX POS — Loading stock from Supabase...'
-    );
-
-    if (
-      typeof window.loadStockFromSupabase !== 'function'
-    ) {
-      throw new Error(
-        'TUX POS — loadStockFromSupabase is unavailable. ' +
-        'Check js/services/stockService.js.'
-      );
-    }
-
-    await window.loadStockFromSupabase();
-
-    console.log(
-      'TUX POS — Stock loaded:',
-      stockInventory
-    );
-
-
-    /* =====================================================
-       RECIPES
-       ===================================================== */
-
-    console.log(
-      'TUX POS — Loading recipes from Supabase...'
-    );
-
-    if (
-      typeof window.loadRecipesFromSupabase !== 'function'
-    ) {
-      throw new Error(
-        'TUX POS — loadRecipesFromSupabase is unavailable. ' +
-        'Check js/services/stockService.js.'
-      );
-    }
-
-    await window.loadRecipesFromSupabase();
-
-    console.log(
-      'TUX POS — Recipes loaded:',
-      recipes
-    );
-
-
-    /* =====================================================
-       START STOCK REALTIME
-       ===================================================== */
 
     console.log(
       'TUX POS — Starting stock realtime...'
     );
-
     startStockRealtime();
-
-
-    /* =====================================================
-       HAWALK
-       ===================================================== */
-
-    console.log(
-      'TUX POS — Loading Hawalk requests from Supabase...'
-    );
-
-    await loadHawalkRequestsFromSupabase();
-
-    console.log(
-      'TUX POS — Hawalk requests loaded:',
-      getHawalkRequests()
-    );
-
-
-    /* =====================================================
-       START HAWALK REALTIME
-       ===================================================== */
-
-    console.log(
-      'TUX POS — Starting Hawalk realtime...'
-    );
-
-    startHawalkRealtime();
-
-
-    /* =====================================================
-       EXPENSES
-       ===================================================== */
-
-    console.log(
-      'TUX POS — Loading expenses from Supabase...'
-    );
-
-    await loadExpensesFromSupabase();
-
-    console.log(
-      'TUX POS — Expenses loaded:',
-      expensesList
-    );
-
-
-    /* =====================================================
-       START EXPENSES REALTIME
-       ===================================================== */
-
-    console.log(
-      'TUX POS — Starting expenses realtime...'
-    );
-
-    startExpensesRealtime();
-
-
-    /* =====================================================
-       HISTORICAL REPORTS
-       ===================================================== */
-
-    console.log(
-      'TUX POS — Loading historical reports from Supabase...'
-    );
-
-    await loadReportsFromSupabase();
-
-    console.log(
-      'TUX POS — Historical reports loaded.'
-    );
-
-
-    /* =====================================================
-       GAM3YA
-       ===================================================== */
-
-    console.log(
-      'TUX POS — Loading Gam3ya from Supabase...'
-    );
-
-    await loadGamiyaFromSupabase();
-
-    console.log(
-      'TUX POS — Gam3ya loaded:',
-      gamiyaOrders
-    );
-
-
-    /* =====================================================
-       START GAM3YA REALTIME
-       ===================================================== */
 
     console.log(
       'TUX POS — Starting Gam3ya realtime...'
     );
-
     startGamiyaRealtime();
-
-
-    /* =====================================================
-       KITCHEN ORDERS
-       ===================================================== */
-
-    console.log(
-      'TUX POS — Loading Kitchen orders from Supabase...'
-    );
-
-    if (
-      typeof window.loadKitchenOrdersFromSupabase !== 'function'
-    ) {
-      throw new Error(
-        'TUX POS — loadKitchenOrdersFromSupabase is unavailable. ' +
-        'Check js/kitchen/kitchen.js.'
-      );
-    }
-
-    await window.loadKitchenOrdersFromSupabase();
-
-    console.log(
-      'TUX POS — Kitchen orders loaded:',
-      kitchenOrders
-    );
-
-
-    /* =====================================================
-       START ORDERS REALTIME
-       ===================================================== */
 
     console.log(
       'TUX POS — Starting orders realtime...'
     );
-
     startOrdersRealtime();
+
+    console.log(
+      'TUX POS — Starting Hawalk realtime...'
+    );
+    startHawalkRealtime();
+
+    console.log(
+      'TUX POS — Starting expenses realtime...'
+    );
+    startExpensesRealtime();
 
 
     /* =====================================================

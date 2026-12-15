@@ -154,8 +154,10 @@ async function loadExtrasFromSupabase() {
    ========================================================= */
 
 async function loadMenu() {
-  await loadMenuFromSupabase();
-  await loadExtrasFromSupabase();
+  await Promise.all([
+    loadMenuFromSupabase(),
+    loadExtrasFromSupabase()
+  ]);
 
   return {
     menuItems: menuItems,

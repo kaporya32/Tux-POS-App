@@ -136,17 +136,25 @@
       ];
 
       try {
-        for (const component of components) {
-          const response = await fetch(component.file);
+        const loadedComponents = await Promise.all(
+          components.map(async function (component) {
+            const response = await fetch(component.file);
 
-          if (!response.ok) {
-            throw new Error(
-              `Failed to load ${component.file}: ${response.status}`
-            );
-          }
+            if (!response.ok) {
+              throw new Error(
+                `Failed to load ${component.file}: ${response.status}`
+              );
+            }
 
-          const html = await response.text();
+            return {
+              component: component,
+              html: await response.text()
+            };
+          })
+        );
 
+        for (const loadedComponent of loadedComponents) {
+          const component = loadedComponent.component;
           let container = document.getElementById(component.container);
 
           if (!container) {
@@ -160,7 +168,7 @@
             }
           }
 
-          container.innerHTML = html;
+          container.innerHTML = loadedComponent.html;
         }
 
         const mainScript = document.createElement('script');
