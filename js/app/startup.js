@@ -362,6 +362,10 @@ async function initializeApp() {
       'TUX POS — Application started successfully.'
     );
 
+    if (typeof window.hideAppStartupLoader === 'function') {
+      window.hideAppStartupLoader();
+    }
+
 
   } catch (error) {
 
@@ -369,6 +373,10 @@ async function initializeApp() {
       'TUX POS — Application startup failed:',
       error
     );
+
+    if (typeof window.hideAppStartupLoader === 'function') {
+      window.hideAppStartupLoader();
+    }
 
     alert(
       'TUX POS could not load the application data. ' +

@@ -23,6 +23,7 @@
   color: var(--tux-text);
   white-space: nowrap;
 }
+
 .nav-brand span {
   color: var(--tux-red);
 }

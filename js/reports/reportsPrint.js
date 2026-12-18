@@ -1140,6 +1140,16 @@ function printShiftReport(snapshot) {
     adminReports.profit || 0
   );
 
+  const reportBank = Number(snapshot.bank || 0);
+  const reportOverallExpenses =
+    Number(snapshot.overallExpenses || 0);
+  const reportProfit =
+    reportBank - reportOverallExpenses;
+  const pureMarginPercent =
+    reportBank === 0
+      ? 0
+      : (reportProfit / reportBank) * 100;
+
 
   /* =========================================================
      HAWALK REQUESTS
@@ -1380,7 +1390,7 @@ function printShiftReport(snapshot) {
 
         <div class="box">
           <strong>Bank</strong><br>
-          ${formatMoney(snapshot.bank)} LE
+          ${formatMoney(reportBank)} LE
         </div>
 
         <div class="box">
@@ -1394,7 +1404,7 @@ function printShiftReport(snapshot) {
 
         <div class="box">
           <strong>Overall Expenses</strong><br>
-          ${formatMoney(snapshot.overallExpenses)} LE
+          ${formatMoney(reportOverallExpenses)} LE
         </div>
 
 
@@ -1425,10 +1435,12 @@ function printShiftReport(snapshot) {
 
         <div class="box">
           <strong>Profit</strong><br>
-          ${formatMoney(
-    Number(snapshot.bank || 0) -
-    Number(snapshot.overallExpenses || 0)
-  )} LE
+          ${formatMoney(reportProfit)} LE
+        </div>
+
+        <div class="box">
+          <strong>Pure Margin %</strong><br>
+          ${pureMarginPercent.toFixed(2)}%
         </div>
 
 

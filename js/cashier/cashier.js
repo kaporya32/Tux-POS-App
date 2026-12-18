@@ -1181,7 +1181,6 @@ function isMobileOrTabletDevice() {
 
 let isSendingOrder = false;
 
-
 async function sendOrder() {
     if (isSendingOrder) {
         return;
@@ -1213,6 +1212,7 @@ async function sendOrder() {
         }
     }
 }
+
 
 
 async function sendOrderOnce() {
@@ -1436,29 +1436,7 @@ async function sendOrderOnce() {
     }
 
     /* =====================================================
-       STEP 2 — RESTORE ORDER NUMBER
-       ===================================================== */
-
-    const counterRestored =
-        await restoreOrderCounterForCurrentShift();
-
-    if (!counterRestored) {
-
-        if (whatsappWindow && !whatsappWindow.closed) {
-            whatsappWindow.close();
-        }
-
-        alert(
-            'Could not verify the next order number from Supabase. ' +
-            'The order was not sent. Please try again.'
-        );
-
-        return;
-
-    }
-
-    /* =====================================================
-       STEP 3 — PREPARE ORDER
+       STEP 2 — PREPARE ORDER
        ===================================================== */
 
     const currentWorker =
@@ -1522,7 +1500,7 @@ async function sendOrderOnce() {
     };
 
     /* =====================================================
-       STEP 4 — SAVE TO SUPABASE
+       STEP 3 — SAVE TO SUPABASE
        ===================================================== */
 
     let savedOrder;
@@ -1587,7 +1565,12 @@ async function sendOrderOnce() {
 
     if (!isMobileOrTabletDevice()) {
         if (typeof printKitchenOrder === 'function') {
-            await printKitchenOrder(0, 2, true);
+            printKitchenOrder(0, 2, true).catch(function (error) {
+                console.error(
+                    'Kitchen order printing failed:',
+                    error
+                );
+            });
         } else {
             console.error(
                 'Kitchen order printing is unavailable.'
@@ -1595,15 +1578,10 @@ async function sendOrderOnce() {
         }
     }
 
-    alert(
-        'Order #' +
-        orderData.orderNum +
-        ' sent to kitchen successfully!' +
-        (whatsappOpened
-            ? '\nWhatsApp opened with the order message ready to send.'
-            : sendOrderWhatsApp
-                ? '\nCould not open WhatsApp. The order was still sent to the kitchen.'
-            : '')
+    // SUCCESS TOAST
+    showToast(
+        'Order #' + orderData.orderNum + ' sent to kitchen successfully!',
+        'success'
     );
 
     /* =====================================================

@@ -22,6 +22,14 @@ let adminReportFinance = {
 let adminReportFinanceChannel = null;
 let adminReportFinanceRealtimeStarted = false;
 let adminReportFinanceLoading = false;
+let adminShiftFinanceByMonth = {};
+let adminShiftFinanceByShiftId = {};
+let adminShiftFinanceHistory = [];
+let adminShiftFinanceLoading = false;
+let adminShiftFinanceLoadPromise = null;
+let adminShiftFinanceLoaded = false;
+let adminShiftFinanceError = '';
+let selectedAdminReportShiftId = '';
 
 
 /* =========================================================
@@ -232,24 +240,633 @@ function canEditAdminReports() {
 
 }
 
-function hasActiveAdminReportShift() {
-  return Boolean(
-    typeof currentShift !== 'undefined' &&
-    currentShift &&
-    currentShift.active === true &&
-    currentShift.supabaseId
-  );
-}
+function getAdminReportShiftFinance(shiftId) {
+  const key = String(shiftId || '');
+  const saved = adminShiftFinanceByShiftId[key];
 
-function requireActiveAdminReportShift() {
-  if (hasActiveAdminReportShift()) {
-    return true;
+  if (saved) {
+    return {
+      cash: Math.max(0, Number(saved.cash) || 0),
+      instaPay: Math.max(0, Number(saved.instaPay) || 0)
+    };
   }
 
-  alert('Start a shift before adding cash to Admin Reports.');
-  return false;
+  const activeShiftId = String(
+    currentShift &&
+    (
+      currentShift.supabaseId ||
+      currentShift.shiftId ||
+      currentShift.id
+    ) ||
+    ''
+  );
+
+  if (key && key === activeShiftId) {
+    return {
+      cash: Math.max(0, Number(adminReportFinance.cash) || 0),
+      instaPay: Math.max(0, Number(adminReportFinance.instaPay) || 0)
+    };
+  }
+
+  return {
+    cash: 0,
+    instaPay: 0
+  };
 }
 
+function getAdminReportShiftMonthKey(shift) {
+  const businessDate = String(
+    shift &&
+    (
+      shift.businessDate ||
+      shift.business_date ||
+      shift.shiftDate ||
+      ''
+    )
+  );
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(businessDate)) {
+    return businessDate.slice(0, 7);
+  }
+
+  if (/^\d{4}-\d{2}/.test(businessDate)) {
+    return businessDate.slice(0, 7);
+  }
+
+  return getAdminReportMonthKey();
+}
+
+function renderAdminReportShiftSelector() {
+  const wrapper = document.getElementById(
+    'adminReportShiftSelectorWrap'
+  );
+  const select = document.getElementById(
+    'adminReportShiftSelect'
+  );
+
+  if (!wrapper || !select) {
+    return;
+  }
+
+  const canEdit = canEditAdminReports();
+  wrapper.style.display = canEdit ? 'inline-flex' : 'none';
+
+  if (!canEdit) {
+    return;
+  }
+
+  const shifts = getAdminReportCashShifts();
+  const previousSelection =
+    selectedAdminReportShiftId || select.value;
+
+  select.replaceChildren();
+
+  const placeholder = document.createElement('option');
+  placeholder.value = '';
+  placeholder.textContent = shifts.length
+    ? 'Choose a shift'
+    : 'No shifts available';
+  select.appendChild(placeholder);
+
+  shifts.forEach(function (shift) {
+    const option = document.createElement('option');
+    option.value = shift.id;
+    option.textContent = shift.label;
+    select.appendChild(option);
+  });
+
+  const previousExists = shifts.some(function (shift) {
+    return shift.id === previousSelection;
+  });
+
+  if (previousExists) {
+    select.value = previousSelection;
+  } else if (shifts.length) {
+    select.value = shifts[0].id;
+  }
+
+  selectedAdminReportShiftId = select.value;
+}
+
+function selectAdminReportShift() {
+  const select = document.getElementById(
+    'adminReportShiftSelect'
+  );
+
+  selectedAdminReportShiftId =
+    select ? select.value : '';
+
+  renderAdminReports();
+
+  const editPanel = document.getElementById(
+    'adminReportEditPanel'
+  );
+
+  if (editPanel && editPanel.style.display !== 'none') {
+    const shiftFinance =
+      getAdminReportShiftFinance(selectedAdminReportShiftId);
+
+    const cashInput = document.getElementById(
+      'adminReportCashInput'
+    );
+    const instaPayInput = document.getElementById(
+      'adminReportInstaPayInput'
+    );
+
+    if (cashInput) {
+      cashInput.value = shiftFinance.cash.toFixed(2);
+    }
+
+    if (instaPayInput) {
+      instaPayInput.value = shiftFinance.instaPay.toFixed(2);
+    }
+  }
+}
+
+function renderAdminReportShiftHistory() {
+  const panel = document.getElementById(
+    'adminReportShiftHistoryPanel'
+  );
+  const tbody = document.getElementById(
+    'adminReportShiftHistoryBody'
+  );
+
+  if (!panel || !tbody) {
+    return;
+  }
+
+  const canView = canEditAdminReports();
+  panel.style.display = canView ? 'block' : 'none';
+
+  if (!canView) {
+    return;
+  }
+
+  tbody.replaceChildren();
+
+  function addMessage(message) {
+    const row = tbody.insertRow();
+    const cell = row.insertCell();
+    cell.colSpan = 5;
+    cell.textContent = message;
+  }
+
+  if (adminShiftFinanceLoading) {
+    addMessage('Loading shift history...');
+    return;
+  }
+
+  if (adminShiftFinanceError) {
+    addMessage(
+      'Could not load shift history: ' +
+      adminShiftFinanceError
+    );
+    return;
+  }
+
+  const availableShifts = getAdminReportCashShifts();
+
+  if (!availableShifts.length) {
+    addMessage('No shifts available.');
+    return;
+  }
+
+  const entries = adminShiftFinanceHistory
+    .filter(function (entry) {
+      return (
+        !selectedAdminReportShiftId ||
+        String(entry.shiftId) === selectedAdminReportShiftId
+      );
+    })
+    .sort(function (left, right) {
+      return new Date(right.updatedAt).getTime() -
+        new Date(left.updatedAt).getTime();
+    });
+
+  if (!entries.length) {
+    addMessage('No Admin Cash / InstaPay edits for this shift yet.');
+    return;
+  }
+
+  const shiftsById = new Map(
+    availableShifts.map(function (shift) {
+      return [shift.id, shift.label];
+    })
+  );
+
+  entries.forEach(function (entry) {
+    const row = tbody.insertRow();
+
+    row.insertCell().textContent =
+      formatAdminShiftCashDate(entry.updatedAt);
+    row.insertCell().textContent =
+      shiftsById.get(String(entry.shiftId)) ||
+      entry.shiftLabel ||
+      ('Shift ' + (entry.shiftNumber || '?'));
+    row.insertCell().textContent =
+      formatAdminReportShiftAmount(entry.cash);
+    row.insertCell().textContent =
+      formatAdminReportShiftAmount(entry.instaPay);
+    row.insertCell().textContent =
+      entry.updatedBy || 'Admin';
+  });
+}
+
+function loadAdminReportShiftFinances() {
+  if (adminShiftFinanceLoadPromise) {
+    return adminShiftFinanceLoadPromise;
+  }
+
+  if (adminShiftFinanceLoaded && !adminShiftFinanceError) {
+    return Promise.resolve();
+  }
+
+  adminShiftFinanceLoading = true;
+  adminShiftFinanceError = '';
+  renderAdminReportShiftHistory();
+
+  adminShiftFinanceLoadPromise = (async function () {
+    try {
+      const { data, error } = await supabaseClient
+        .from('report_finance')
+        .select('month_key, admin_shift_finances');
+
+      if (error) {
+        throw error;
+      }
+
+      adminShiftFinanceByMonth = {};
+      adminShiftFinanceByShiftId = {};
+      adminShiftFinanceHistory = [];
+
+      (data || []).forEach(function (row) {
+        const monthMap =
+          row.admin_shift_finances &&
+          typeof row.admin_shift_finances === 'object' &&
+          !Array.isArray(row.admin_shift_finances)
+            ? row.admin_shift_finances
+            : {};
+
+        adminShiftFinanceByMonth[row.month_key] = monthMap;
+
+        Object.keys(monthMap).forEach(function (shiftId) {
+          const shiftFinance = monthMap[shiftId];
+
+          if (!shiftFinance || typeof shiftFinance !== 'object') {
+            return;
+          }
+
+          adminShiftFinanceByShiftId[shiftId] = shiftFinance;
+
+          const history = Array.isArray(shiftFinance.history)
+            ? shiftFinance.history
+            : [];
+
+          history.forEach(function (entry) {
+            adminShiftFinanceHistory.push({
+              ...entry,
+              shiftId: shiftId,
+              shiftNumber:
+                shiftFinance.shiftNumber ||
+                entry.shiftNumber ||
+                '?',
+              shiftDate:
+                shiftFinance.shiftDate ||
+                entry.shiftDate ||
+                '',
+              shiftLabel:
+                shiftFinance.shiftLabel ||
+                entry.shiftLabel ||
+                ''
+            });
+          });
+        });
+      });
+
+      adminShiftFinanceLoaded = true;
+    } catch (error) {
+      console.error(
+        'Could not load shift-specific Admin Reports:',
+        error
+      );
+      adminShiftFinanceError =
+        error.message || 'Unknown database error.';
+      adminShiftFinanceLoaded = true;
+    } finally {
+      adminShiftFinanceLoading = false;
+      adminShiftFinanceLoadPromise = null;
+      renderAdminReports();
+    }
+  })();
+
+  return adminShiftFinanceLoadPromise;
+}
+
+async function saveAdminReportShiftFinance(
+  shift,
+  cash,
+  instaPay
+) {
+  const shiftId = String(shift.id);
+  const monthKey = getAdminReportShiftMonthKey(shift);
+  const updatedAt = new Date().toISOString();
+  const actorName = getAdminShiftCashActorName();
+  const historyEntry = {
+    cash: cash,
+    instaPay: instaPay,
+    updatedBy: actorName,
+    updatedAt: updatedAt,
+    shiftNumber: shift.shiftNumber,
+    shiftDate: shift.shiftDate,
+    shiftLabel: shift.label
+  };
+
+  if (shift.status === 'Closed') {
+    const { data, error } = await supabaseClient.rpc(
+      'update_closed_shift_admin_finance',
+      {
+        p_shift_id: shiftId,
+        p_cash: cash,
+        p_instapay: instaPay,
+        p_updated_by: actorName
+      }
+    );
+
+    if (error) {
+      throw error;
+    }
+
+    if (!data || data.success !== true) {
+      throw new Error(
+        data && data.message
+          ? data.message
+          : 'The closed shift finance update was not confirmed.'
+      );
+    }
+
+    const savedShiftFinance = data.shift_finance;
+    const savedMonthMap = data.admin_shift_finances;
+
+    if (
+      !savedShiftFinance ||
+      !savedMonthMap ||
+      !data.snapshot ||
+      !data.finance
+    ) {
+      throw new Error(
+        'The closed shift update did not return its saved finance data.'
+      );
+    }
+
+    adminShiftFinanceByMonth[monthKey] = savedMonthMap;
+    adminShiftFinanceByShiftId[shiftId] = savedShiftFinance;
+    adminShiftFinanceHistory = adminShiftFinanceHistory
+      .filter(function (entry) {
+        return String(entry.shiftId) !== shiftId;
+      })
+      .concat(
+        (Array.isArray(savedShiftFinance.history)
+          ? savedShiftFinance.history
+          : []
+        ).map(function (entry) {
+          return {
+            ...entry,
+            shiftId: shiftId,
+            shiftNumber:
+              savedShiftFinance.shiftNumber ||
+              entry.shiftNumber ||
+              '?',
+            shiftDate:
+              savedShiftFinance.shiftDate ||
+              entry.shiftDate ||
+              '',
+            shiftLabel:
+              savedShiftFinance.shiftLabel ||
+              entry.shiftLabel ||
+              ''
+          };
+        })
+      );
+
+    if (
+      monthKey === getAdminReportMonthKey() &&
+      data.finance
+    ) {
+      adminReportFinance.cash =
+        Number(data.finance.admin_cash || 0);
+      adminReportFinance.instaPay =
+        Number(data.finance.admin_instapay || 0);
+      adminReportFinance.dailyNetSales =
+        Number(data.finance.admin_daily_net_sales || 0);
+      adminReportFinance.bank =
+        Number(data.finance.admin_bank || 0);
+      adminReportFinance.profit =
+        Number(data.finance.admin_profit || 0);
+    }
+
+    const historyIndex = Array.isArray(shiftHistory)
+      ? shiftHistory.findIndex(function (item) {
+          return String(
+            item.supabaseId ||
+            item.shift_id ||
+            item.shiftId ||
+            item.id ||
+            ''
+          ) === shiftId;
+        })
+      : -1;
+
+    if (historyIndex >= 0) {
+      shiftHistory[historyIndex] = {
+        ...shiftHistory[historyIndex],
+        ...data.snapshot,
+        supabaseId: shiftId
+      };
+      localStorage.setItem(
+        'tuxShiftHistory',
+        JSON.stringify(shiftHistory)
+      );
+
+      if (typeof renderShiftHistory === 'function') {
+        renderShiftHistory();
+      }
+
+      if (typeof showShiftHistory === 'function') {
+        showShiftHistory(shiftId);
+      }
+    }
+
+    return;
+  }
+
+  const monthMap = {
+    ...(adminShiftFinanceByMonth[monthKey] || {})
+  };
+  const previous = monthMap[shiftId] || {
+    cash: 0,
+    instaPay: 0,
+    history: []
+  };
+
+  monthMap[shiftId] = {
+    shiftId: shiftId,
+    shiftNumber: shift.shiftNumber,
+    shiftDate: shift.shiftDate,
+    shiftLabel: shift.label,
+    cash: cash,
+    instaPay: instaPay,
+    history: (Array.isArray(previous.history)
+      ? previous.history
+      : []).concat(historyEntry)
+  };
+
+  const monthRow = await supabaseClient
+    .from('report_finance')
+    .select(
+      'month_key, admin_cash, admin_instapay, admin_daily_net_sales, admin_bank, admin_profit'
+    )
+    .eq('month_key', monthKey)
+    .maybeSingle();
+
+  if (monthRow.error) {
+    throw monthRow.error;
+  }
+
+  let saveResult;
+
+  if (monthRow.data) {
+    saveResult = await supabaseClient
+      .from('report_finance')
+      .update({
+        admin_shift_finances: monthMap,
+        updated_at: updatedAt
+      })
+      .eq('month_key', monthKey);
+  } else {
+    saveResult = await supabaseClient
+      .from('report_finance')
+      .insert({
+        month_key: monthKey,
+        admin_cash: 0,
+        admin_instapay: 0,
+        admin_daily_net_sales: 0,
+        admin_bank: 0,
+        admin_profit: 0,
+        admin_shift_finances: monthMap,
+        updated_at: updatedAt
+      });
+  }
+
+  if (saveResult.error) {
+    throw saveResult.error;
+  }
+
+  adminShiftFinanceByMonth[monthKey] = monthMap;
+  adminShiftFinanceByShiftId[shiftId] = monthMap[shiftId];
+  adminShiftFinanceHistory.push({
+    ...historyEntry,
+    shiftId: shiftId
+  });
+}
+
+function getAdminReportCashShifts() {
+  const shifts = [];
+  const seenShiftIds = new Set();
+
+  function addShift(shift, status) {
+    if (!shift) {
+      return;
+    }
+
+    const shiftId = String(
+      shift.supabaseId ||
+      shift.supabase_id ||
+      shift.shiftId ||
+      shift.id ||
+      ''
+    );
+
+    if (!shiftId || seenShiftIds.has(shiftId)) {
+      return;
+    }
+
+    seenShiftIds.add(shiftId);
+
+    const shiftNumber =
+      shift.shiftNumber ??
+      shift.shift_number ??
+      '?';
+
+    const shiftDate =
+      shift.businessDate ||
+      shift.business_date ||
+      shift.startDate ||
+      shift.start_date ||
+      shift.startTime ||
+      shift.start_time ||
+      '';
+
+    shifts.push({
+      id: shiftId,
+      shiftNumber: shiftNumber,
+      shiftDate: shiftDate,
+      status: status,
+      label:
+        'Shift ' + shiftNumber +
+        (shiftDate ? ' — ' + shiftDate : '') +
+        ' (' + status + ')'
+    });
+  }
+
+  if (
+    currentShift &&
+    currentShift.active === true
+  ) {
+    addShift(currentShift, 'Active');
+  }
+
+  (Array.isArray(shiftHistory) ? shiftHistory : [])
+    .forEach(function (shift) {
+      if (
+        shift &&
+        shift.active !== true &&
+        String(shift.status || '').toLowerCase() !== 'open'
+      ) {
+        addShift(shift, 'Closed');
+      }
+    });
+
+  return shifts;
+}
+
+function formatAdminReportShiftAmount(value) {
+  const amount = Number(value);
+  return (Number.isFinite(amount) ? amount : 0).toFixed(2) + ' LE';
+}
+
+function formatAdminShiftCashDate(value) {
+  const date = new Date(value);
+
+  return Number.isNaN(date.getTime())
+    ? '-'
+    : date.toLocaleString();
+}
+
+function getAdminShiftCashActorName() {
+  if (tuxAdminActive === true) {
+    return 'TUX Admin';
+  }
+
+  const admin = Array.isArray(workersList)
+    ? workersList.find(function (worker) {
+        return String(worker.id) === String(activeAdminId);
+      })
+    : null;
+
+  return admin
+    ? admin.name || admin.display_name || 'Admin'
+    : 'Admin';
+}
 
 /* =========================================================
    CHECK TUX ADMIN RESET PERMISSION
@@ -430,6 +1047,16 @@ async function loadAdminReportFinanceFromSupabase() {
 
 }
 
+async function refreshAdminFinanceAfterShiftDeletion() {
+  await loadAdminReportFinanceFromSupabase();
+
+  adminShiftFinanceLoaded = false;
+  adminShiftFinanceError = '';
+  await loadAdminReportShiftFinances();
+
+  renderAdminReports();
+}
+
 
 /* =========================================================
    SAVE TO SUPABASE
@@ -570,6 +1197,12 @@ function formatAdminReportMoney(value) {
 function renderAdminReports() {
 
   ensureAdminReportFinance();
+  renderAdminReportShiftSelector();
+
+  const selectedShiftFinance =
+    canEditAdminReports() && selectedAdminReportShiftId
+      ? getAdminReportShiftFinance(selectedAdminReportShiftId)
+      : adminReportFinance;
 
 
   /* ---------------------------------------------------------
@@ -585,7 +1218,7 @@ function renderAdminReports() {
 
     cashElement.textContent =
       formatAdminReportMoney(
-        adminReportFinance.cash
+        selectedShiftFinance.cash
       );
 
   }
@@ -604,7 +1237,7 @@ function renderAdminReports() {
 
     instaElement.textContent =
       formatAdminReportMoney(
-        adminReportFinance.instaPay
+        selectedShiftFinance.instaPay
       );
 
   }
@@ -623,7 +1256,8 @@ function renderAdminReports() {
 
     dailyNetElement.textContent =
       formatAdminReportMoney(
-        adminReportFinance.dailyNetSales
+        selectedShiftFinance.cash +
+        selectedShiftFinance.instaPay
       );
 
   }
@@ -760,6 +1394,16 @@ function renderAdminReports() {
 
   }
 
+  renderAdminReportShiftHistory();
+
+  if (
+    canEditAdminReports() &&
+    !adminShiftFinanceLoading &&
+    !adminShiftFinanceLoaded
+  ) {
+    loadAdminReportShiftFinances();
+  }
+
 }
 
 
@@ -781,12 +1425,20 @@ function openAdminReportEditPanel() {
 
   }
 
-  if (!requireActiveAdminReportShift()) {
+  const shift = getAdminReportCashShifts().find(
+    function (item) {
+      return item.id === selectedAdminReportShiftId;
+    }
+  );
+
+  if (!shift) {
+    showToast('Choose a shift first.', 'error');
     return;
   }
 
-
   ensureAdminReportFinance();
+  const shiftFinance =
+    getAdminReportShiftFinance(shift.id);
 
 
   const panel =
@@ -818,20 +1470,14 @@ function openAdminReportEditPanel() {
 
   if (cashInput) {
 
-    cashInput.value =
-      Number(
-        adminReportFinance.cash || 0
-      ).toFixed(2);
+    cashInput.value = shiftFinance.cash.toFixed(2);
 
   }
 
 
   if (instaInput) {
 
-    instaInput.value =
-      Number(
-        adminReportFinance.instaPay || 0
-      ).toFixed(2);
+    instaInput.value = shiftFinance.instaPay.toFixed(2);
 
   }
 
@@ -896,11 +1542,6 @@ async function saveAdminReportEditPanel() {
     return;
 
   }
-
-  if (!requireActiveAdminReportShift()) {
-    return;
-  }
-
 
   const cashInput =
     document.getElementById(
@@ -970,47 +1611,16 @@ async function saveAdminReportEditPanel() {
   }
 
 
-  ensureAdminReportFinance();
+  const shift = getAdminReportCashShifts().find(
+    function (item) {
+      return item.id === selectedAdminReportShiftId;
+    }
+  );
 
-
-  adminReportFinance.cash =
-    cash;
-
-  adminReportFinance.instaPay =
-    instaPay;
-
-
-  adminReportFinance.dailyNetSales =
-    adminReportFinance.cash +
-    adminReportFinance.instaPay;
-
-
-  let overallExpenses =
-    0;
-
-  try {
-
-    ensureMonthlyFinance();
-
-    overallExpenses =
-      Number(
-        monthlyFinance &&
-        monthlyFinance.overallExpenses
-          ? monthlyFinance.overallExpenses
-          : 0
-      );
-
-  } catch (error) {
-
-    overallExpenses =
-      0;
-
+  if (!shift) {
+    showToast('Choose a shift first.', 'error');
+    return;
   }
-
-
-  adminReportFinance.profit =
-    adminReportFinance.bank -
-    overallExpenses;
 
 
   const saveButton =
@@ -1032,13 +1642,23 @@ async function saveAdminReportEditPanel() {
 
   try {
 
-    await saveAdminReportFinanceToSupabase();
-
-    ensureAdminReportFinance();
+    await saveAdminReportShiftFinance(
+      shift,
+      cash,
+      instaPay
+    );
 
     renderAdminReports();
 
     closeAdminReportEditPanel();
+    showToast(
+      shift.status === 'Closed'
+        ? 'Shift ' + shift.shiftNumber +
+          ' updated. Admin Bank, Profit, and the saved print were adjusted.'
+        : 'Admin Cash and InstaPay saved for Shift ' +
+          shift.shiftNumber + '.',
+      'success'
+    );
 
   } catch (error) {
 
@@ -1047,8 +1667,10 @@ async function saveAdminReportEditPanel() {
       error
     );
 
-    alert(
-      'Failed to save Admin Reports. Please try again.'
+    showToast(
+      'Could not save this shift: ' +
+      (error.message || 'Unknown database error.'),
+      'error'
     );
 
   } finally {
@@ -1127,6 +1749,7 @@ const confirmed = await tuxConfirm(
   try {
 
     ensureAdminReportFinance();
+    await loadAdminReportShiftFinances();
 
 
     /* ---------------------------------------------------------
@@ -1154,6 +1777,113 @@ const confirmed = await tuxConfirm(
        --------------------------------------------------------- */
 
     await saveAdminReportFinanceToSupabase();
+
+    const monthKey = getAdminReportMonthKey();
+    const monthMap = {
+      ...(adminShiftFinanceByMonth[monthKey] || {})
+    };
+    const resetAt = new Date().toISOString();
+    const resetBy = getAdminShiftCashActorName();
+    const resetHistoryEntries = [];
+
+    Object.keys(monthMap).forEach(function (shiftId) {
+      const shiftFinance = monthMap[shiftId];
+
+      if (!shiftFinance || typeof shiftFinance !== 'object') {
+        return;
+      }
+
+      const history = Array.isArray(shiftFinance.history)
+        ? shiftFinance.history
+        : [];
+
+      const resetEntry = {
+        cash: 0,
+        instaPay: 0,
+        updatedBy: resetBy,
+        updatedAt: resetAt,
+        shiftNumber: shiftFinance.shiftNumber,
+        shiftDate: shiftFinance.shiftDate,
+        shiftLabel: shiftFinance.shiftLabel
+      };
+
+      monthMap[shiftId] = {
+        ...shiftFinance,
+        cash: 0,
+        instaPay: 0,
+        appliedCash: 0,
+        appliedInstaPay: 0,
+        history: history.concat(resetEntry)
+      };
+
+      resetHistoryEntries.push({
+        ...resetEntry,
+        shiftId: shiftId
+      });
+    });
+
+    (Array.isArray(shiftHistory) ? shiftHistory : [])
+      .forEach(function (shift) {
+        const shiftId = String(
+          shift.supabaseId ||
+          shift.supabase_id ||
+          shift.shift_id ||
+          shift.shiftId ||
+          shift.id ||
+          ''
+        );
+
+        if (
+          !shiftId ||
+          monthMap[shiftId] ||
+          getAdminReportShiftMonthKey(shift) !== monthKey
+        ) {
+          return;
+        }
+
+        monthMap[shiftId] = {
+          shiftId: shiftId,
+          shiftNumber:
+            shift.shiftNumber ||
+            shift.shift_number ||
+            '?',
+          shiftDate:
+            shift.businessDate ||
+            shift.business_date ||
+            shift.startDate ||
+            shift.start_date ||
+            '',
+          shiftLabel:
+            'Shift ' +
+            (shift.shiftNumber || shift.shift_number || '?') +
+            ' (Closed)',
+          cash: 0,
+          instaPay: 0,
+          appliedCash: 0,
+          appliedInstaPay: 0,
+          history: []
+        };
+      });
+
+    const { error: shiftFinanceResetError } =
+      await supabaseClient
+        .from('report_finance')
+        .update({
+          admin_shift_finances: monthMap,
+          updated_at: resetAt
+        })
+        .eq('month_key', monthKey);
+
+    if (shiftFinanceResetError) {
+      throw shiftFinanceResetError;
+    }
+
+    adminShiftFinanceByMonth[monthKey] = monthMap;
+    adminShiftFinanceHistory =
+      adminShiftFinanceHistory.concat(resetHistoryEntries);
+    Object.keys(monthMap).forEach(function (shiftId) {
+      adminShiftFinanceByShiftId[shiftId] = monthMap[shiftId];
+    });
 
 
     /* ---------------------------------------------------------
@@ -1435,21 +2165,46 @@ function addAdminReportFieldsToSnapshot(snapshot) {
   }
 
 
+  const shiftId = String(
+    snapshot.supabaseId ||
+    snapshot.shiftId ||
+    ''
+  );
+  const savedShiftFinance =
+    adminShiftFinanceByShiftId[shiftId];
+  const shiftFinance = savedShiftFinance
+    ? getAdminReportShiftFinance(shiftId)
+    : {
+        cash: Number(
+          snapshot.adminReports &&
+          snapshot.adminReports.cash !== undefined
+            ? snapshot.adminReports.cash
+            : snapshot.adminCashBeforeEnd || 0
+        ),
+        instaPay: Number(
+          snapshot.adminReports &&
+          snapshot.adminReports.instaPay !== undefined
+            ? snapshot.adminReports.instaPay
+            : snapshot.adminInstaPayBeforeEnd || 0
+        )
+      };
+
   snapshot.adminReports = {
+    ...(snapshot.adminReports || {}),
 
     cash:
       Number(
-        adminReportFinance.cash || 0
+        shiftFinance.cash || 0
       ),
 
     instaPay:
       Number(
-        adminReportFinance.instaPay || 0
+        shiftFinance.instaPay || 0
       ),
 
     dailyNetSales:
       Number(
-        adminReportFinance.dailyNetSales || 0
+        shiftFinance.cash + shiftFinance.instaPay
       ),
 
     bank:

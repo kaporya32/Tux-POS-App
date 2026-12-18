@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html>
-<!-- nikenike -->
+
 
 <head>
   <base target="_top">
@@ -9,6 +9,7 @@
   <title>Tux POS & Kitchen System</title>
   <link rel="stylesheet" href="css/main.css">
   <link rel="stylesheet" href="css/foundation.css">
+  <link rel="stylesheet" href="css/startup-loader.css">
   <link rel="stylesheet" href="css/navigation-layout.css">
   <link rel="stylesheet" href="css/kitchen-management.css">
   <link rel="stylesheet" href="css/modals-shifts.css">
@@ -17,10 +18,21 @@
   <link rel="stylesheet" href="css/category-colors.css">
   <link rel="stylesheet" href="css/settings-alerts.css">
   <link rel="stylesheet" href="css/customers.css">
+  <link rel="stylesheet" href="css/reports.css">
+  <link rel="stylesheet" href="css/admin-report-shifts.css">
   <link rel="stylesheet" href="css/light-mode.css">
+  <link rel="stylesheet" href="css/hawalk-polish.css">
 </head>
 
 <body>
+  <div id="appStartupLoader" class="app-startup-loader" role="status" aria-live="polite">
+    <div class="app-startup-loader__content">
+      <span class="app-startup-loader__spinner" aria-hidden="true"></span>
+      <strong class="app-startup-loader__title">TUX POS</strong>
+      <span>Loading application...</span>
+    </div>
+  </div>
+
   <div id="navigation-container"></div>
   <div id="cashier-container"></div>
   <div id="kitchen-container"></div>
@@ -70,6 +82,7 @@
   <script src="js/reports/reportsSales.js"></script>
   <script src="js/reports/reportsAdmin.js"></script>
   <script src="js/reports/reports.js"></script>
+  <script src="js/app/toast.js"></script>
   <!-- TUX NOTIFICATIONS -->
   <script src="js/notifications/tuxAlerts.js"></script>
   <script src="js/app/navigation.js"></script>
@@ -79,6 +92,15 @@
   <!-- <script src="js/main.js"></script> -->
 
   <script>
+    window.hideAppStartupLoader = function () {
+      const loader = document.getElementById('appStartupLoader');
+
+      if (loader) {
+        loader.classList.add('is-hidden');
+        loader.setAttribute('aria-hidden', 'true');
+      }
+    };
+
     (async function loadTuxComponents() {
       const components = [
         {
@@ -109,10 +131,10 @@
           file: 'html/workers.html',
           container: 'workers-container'
         },
-        {
-          file: 'html/gamiya.html',
-          container: 'gamiya-container'
-        },
+        // {
+        //   file: 'html/gamiya.html',
+        //   container: 'gamiya-container'
+        // },
         {
           file: 'html/reports.html',
           container: 'reports-container'
@@ -175,12 +197,14 @@
         mainScript.src = 'js/main.js';
         mainScript.onerror = function () {
           console.error('Failed to load js/main.js');
+          window.hideAppStartupLoader();
           alert('TUX POS could not start. Please refresh the page.');
         };
 
         document.body.appendChild(mainScript);
       } catch (error) {
         console.error('TUX POS component loading failed:', error);
+        window.hideAppStartupLoader();
         alert(
           'TUX POS could not load a page component. Check the browser console.'
         );

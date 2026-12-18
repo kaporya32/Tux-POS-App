@@ -117,7 +117,52 @@
         <span id="repNetProfit">0.00 LE</span>
       </div>
 
+      <div class="stat-card" style="border-color: #27ae60;">
+        <h4 title="Profit divided by Bank, multiplied by 100">Pure Margin %</h4>
+        <span id="repPureMargin" style="color:#2ecc71;">0.00%</span>
+      </div>
+
     </div>
+
+
+<!-- =====================================================
+     BEST-SELLING PRODUCTS
+===================================================== -->
+
+
+
+<!-- =====================================================
+     TUX POS - BEST SELLING PRODUCTS
+     ===================================================== -->
+
+<section class="best-selling-section">
+
+    <div class="best-selling-header">
+        <div>
+            <h2>BEST SELLING PRODUCTS</h2>
+            <p>Current shift performance</p>
+        </div>
+
+        <label class="best-selling-category-picker" for="bestSellingCategorySelect">
+            <span>Category</span>
+            <select id="bestSellingCategorySelect" onchange="renderBestSellingCategoryReports()">
+                <option value="">Loading categories...</option>
+            </select>
+        </label>
+
+        <button
+            type="button"
+            class="best-selling-reset-btn"
+            onclick="resetBestSellingReports()"
+        >
+            ↻ RESET ALL
+        </button>
+    </div>
+
+    <div id="bestSellingCategoryContent" class="best-selling-category"></div>
+
+</section>
+
 
 
     <!-- REPORT FINANCE CONTROLS -->
@@ -206,13 +251,20 @@
               align-items: center;
             ">
 
+          <label id="adminReportShiftSelectorWrap" class="admin-report-shift-selector" style="display:none;">
+            Shift
+            <select id="adminReportShiftSelect" onchange="selectAdminReportShift()">
+              <option value="">Loading shifts...</option>
+            </select>
+          </label>
+
           <button id="adminReportEditBtn" class="btn-save" onclick="openAdminReportEditPanel()" style="
                 display: none;
                 padding: 5px 10px;
                 font-size: 10px;
                 background: #2980b9;
               ">
-            ✏️ Edit Admin Reports
+            ✏️ Edit Selected Shift
           </button>
 
           <button id="adminReportResetBtn" class="btn-save" onclick="resetAdminReports()" style="
@@ -357,6 +409,7 @@
           Admin Daily Net Sales = Admin Cash + Admin InstaPay.
           Admin Bank is updated automatically when the shift ends.
           Admin Profit = Admin Bank − Overall Expenses.
+          Editing a closed shift does not recalculate monthly Bank or Profit.
         </div>
 
         <div style="
@@ -383,6 +436,28 @@
         </div>
 
       </div>
+
+      <section id="adminReportShiftHistoryPanel" class="admin-report-shift-history" style="display:none;">
+        <h4>Shift Admin Cash / InstaPay History</h4>
+        <div class="admin-report-shift-history__table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date updated</th>
+                <th>Shift</th>
+                <th>Admin Cash</th>
+                <th>Admin InstaPay</th>
+                <th>Updated by</th>
+              </tr>
+            </thead>
+            <tbody id="adminReportShiftHistoryBody">
+              <tr>
+                <td colspan="5">Loading history...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
 
     </div>
 

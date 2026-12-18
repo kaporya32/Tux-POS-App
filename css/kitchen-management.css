@@ -249,13 +249,9 @@
 
 .stat-card {
   background: var(--tux-card);
-
   border: 1px solid var(--tux-border);
-
   padding: 10px;
-
   border-radius: 6px;
-
   text-align: center;
 }
 

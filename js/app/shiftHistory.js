@@ -123,8 +123,8 @@ async function mergeSavedShiftSnapshotsIntoHistory() {
         historyByShiftId.set(
           shiftId,
           {
-            ...savedSnapshot,
             ...existingSnapshot,
+            ...savedSnapshot,
             supabaseId: shiftId
           }
         );

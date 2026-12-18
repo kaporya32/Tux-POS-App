@@ -307,6 +307,7 @@ function stopOrdersRealtime() {
 
 
 
+
 async function saveOrderToSupabase(orderData) {
 
     /*
@@ -323,33 +324,24 @@ async function saveOrderToSupabase(orderData) {
         return null;
     }
 
-
     try {
 
         if (!orderData) {
-
             console.error(
                 'TUX POS — Cannot save empty order.'
             );
-
             return null;
-
         }
-
 
         if (
             !currentShift ||
             !currentShift.supabaseId
         ) {
-
             alert(
                 'There is no active Supabase shift. Please start the shift first.'
             );
-
             return null;
-
         }
-
 
         /* =====================================================
            PREPARE MULTIPLE ORDER NOTES
@@ -364,6 +356,7 @@ async function saveOrderToSupabase(orderData) {
 
         (Array.isArray(orderData.items) ? orderData.items : [])
             .forEach(function (item) {
+
                 const itemNotes = Array.isArray(item.notes)
                     ? item.notes
                         .map(function (note) {
@@ -382,7 +375,6 @@ async function saveOrderToSupabase(orderData) {
 
         const combinedOrderNote =
             savedNotes.join('\n');
-
 
         /* =====================================================
            INSERT ORDER HEADER
@@ -426,17 +418,14 @@ async function saveOrderToSupabase(orderData) {
 
         };
 
-
         const {
             data: order,
             error: orderError
-        } =
-            await supabaseClient
-                .from('orders')
-                .insert(orderPayload)
-                .select('*')
-                .single();
-
+        } = await supabaseClient
+            .from('orders')
+            .insert(orderPayload)
+            .select('*')
+            .single();
 
         if (orderError) {
 
@@ -451,96 +440,107 @@ async function saveOrderToSupabase(orderData) {
             );
 
             return null;
-
         }
-
 
         /* =====================================================
            PREPARE ORDER ITEMS
            ===================================================== */
 
-        const items =
-            Array.isArray(orderData.items)
-                ? orderData.items
-                : [];
+        const items = Array.isArray(orderData.items)
+            ? orderData.items
+            : [];
 
+        const orderItems = items.map(function (item) {
 
-        const orderItems =
-            items.map(function (item) {
+            let menuItemId = null;
 
-                let menuItemId = null;
+            /*
+             * Find the corresponding Supabase menu item
+             * by name and identify its category.
+             */
 
+            Object.keys(menuItems || {}).some(
+                function (category) {
 
-                /*
-                 * Find the corresponding
-                 * Supabase menu item by name.
-                 */
+                    const categoryItems = menuItems[category];
 
-                Object.keys(menuItems || {}).some(
-                    function (category) {
-
-                        const categoryItems =
-                            menuItems[category];
-
-
-                        if (!Array.isArray(categoryItems)) {
-                            return false;
-                        }
-
-
-                        const found =
-                            categoryItems.find(
-                                function (menuItem) {
-
-                                    return (
-                                        String(menuItem.name)
-                                            .trim()
-                                            .toLowerCase() ===
-                                        String(item.name)
-                                            .trim()
-                                            .toLowerCase()
-                                    );
-
-                                }
-                            );
-
-
-                        if (found) {
-
-                            menuItemId =
-                                found.id || null;
-
-                            return true;
-
-                        }
-
-
+                    if (!Array.isArray(categoryItems)) {
                         return false;
-
                     }
-                );
 
+                    const found = categoryItems.find(
+                        function (menuItem) {
+                            return (
+                                String(menuItem.name)
+                                    .trim()
+                                    .toLowerCase() ===
+                                String(item.name)
+                                    .trim()
+                                    .toLowerCase()
+                            );
+                        }
+                    );
 
-                return {
+                    if (found) {
 
-                    order_id: order.id,
+                        menuItemId = found.id || null;
 
-                    menu_item_id: menuItemId,
+                        return true;
+                    }
 
-                    name: item.name,
+                    return false;
+                }
+            );
 
-                    price: Number(item.price || 0),
+            /*
+             * Prefer the category already stored in the order.
+             * Fall back to the menu category if necessary.
+             */
 
-                    quantity: Number(item.qty || 1),
+            const itemCategory =
+                String(
+                    item.category ||
+                    Object.keys(menuItems || {}).find(function (category) {
 
-                    extras: Array.isArray(item.extras)
-                        ? item.extras
-                        : []
+                        const categoryItems = menuItems[category];
 
-                };
+                        return Array.isArray(categoryItems) &&
+                            categoryItems.some(function (menuItem) {
+                                return (
+                                    String(menuItem.name)
+                                        .trim()
+                                        .toLowerCase() ===
+                                    String(item.name)
+                                        .trim()
+                                        .toLowerCase()
+                                );
+                            });
 
-            });
+                    }) ||
+                    ''
+                ).trim().toLowerCase();
 
+            return {
+
+                order_id: order.id,
+
+                menu_item_id: menuItemId,
+
+                name: item.name,
+
+                category: itemCategory,
+
+                price: Number(item.price || 0),
+
+                quantity: Number(item.qty || 1),
+
+                extras: Array.isArray(item.extras)
+                    ? item.extras
+                    : []
+
+            };
+
+        });
 
         /* =====================================================
            INSERT ORDER ITEMS
@@ -551,12 +551,10 @@ async function saveOrderToSupabase(orderData) {
             const {
                 data: savedItems,
                 error: itemsError
-            } =
-                await supabaseClient
-                    .from('order_items')
-                    .insert(orderItems)
-                    .select('*');
-
+            } = await supabaseClient
+                .from('order_items')
+                .insert(orderItems)
+                .select('*');
 
             if (itemsError) {
 
@@ -564,7 +562,6 @@ async function saveOrderToSupabase(orderData) {
                     'TUX POS — Failed to save order items:',
                     itemsError
                 );
-
 
                 /*
                  * Delete the order header so we do not
@@ -574,11 +571,7 @@ async function saveOrderToSupabase(orderData) {
                 await supabaseClient
                     .from('orders')
                     .delete()
-                    .eq(
-                        'id',
-                        order.id
-                    );
-
+                    .eq('id', order.id);
 
                 alert(
                     'Could not save the order items to Supabase.\n\n' +
@@ -586,27 +579,20 @@ async function saveOrderToSupabase(orderData) {
                 );
 
                 return null;
-
             }
 
+            order.savedItems = savedItems || [];
 
-            order.savedItems =
-                savedItems || [];
-
-        }
-
-        else {
+        } else {
 
             order.savedItems = [];
 
         }
 
-
         console.log(
             'TUX POS — Order saved to Supabase:',
             order
         );
-
 
         return order;
 
@@ -617,169 +603,22 @@ async function saveOrderToSupabase(orderData) {
             error
         );
 
-
         alert(
             'Could not save the order to Supabase.\n\n' +
             error.message
         );
 
-
         return null;
-
-    }
-
-}
-
-
-
-async function restoreOrderCounterForCurrentShift() {
-    try {
-        if (
-            !currentShift ||
-            !currentShift.supabaseId ||
-            !supabaseClient
-        ) {
-            console.warn(
-                'TUX POS — Cannot restore order counter: no active shift.'
-            );
-            return false;
-        }
-
-        const {
-            data,
-            error
-        } = await supabaseClient
-            .from('orders')
-            .select('order_number')
-            .eq('shift_id', currentShift.supabaseId);
-
-        if (error) {
-            console.error(
-                'TUX POS — Failed to restore order counter:',
-                error
-            );
-            return false;
-        }
-
-        const highestOrderNumber = (data || []).reduce(
-            function (highest, order) {
-                const number = Number(order.order_number);
-
-                return Number.isFinite(number)
-                    ? Math.max(highest, number)
-                    : highest;
-            },
-            0
-        );
-
-        orderCounter = highestOrderNumber + 1;
-
-        console.log(
-            'TUX POS — Next order number:',
-            orderCounter
-        );
-
-        return true;
-
-    } catch (error) {
-        console.error(
-            'TUX POS — Restoring order counter failed:',
-            error
-        );
-
-        return false;
     }
 }
+
+
 
 
 
 /* =========================================================
    TUX POS — RESTORE ORDER COUNTER FOR CURRENT SHIFT
    ========================================================= */
-
-async function restoreOrderCounterForCurrentShift() {
-
-    try {
-
-        if (
-            !currentShift ||
-            !currentShift.supabaseId
-        ) {
-
-            console.warn(
-                'TUX POS — Cannot restore order counter: no active shift.'
-            );
-
-            return false;
-
-        }
-
-        const {
-            data,
-            error
-        } = await supabaseClient
-            .from('orders')
-            .select('order_number')
-            .eq(
-                'shift_id',
-                currentShift.supabaseId
-            );
-
-        if (error) {
-
-            console.error(
-                'TUX POS — Failed to restore order counter:',
-                error
-            );
-
-            return false;
-
-        }
-
-        const highestOrderNumber = (data || [])
-            .reduce(function (highest, order) {
-
-                const number =
-                    Number(order.order_number);
-
-                if (
-                    Number.isFinite(number) &&
-                    number > highest
-                ) {
-
-                    return number;
-
-                }
-
-                return highest;
-
-            }, 0);
-
-        orderCounter = highestOrderNumber + 1;
-
-        console.log(
-            'TUX POS — Order counter restored. Next order:',
-            orderCounter
-        );
-
-        return true;
-
-    } catch (error) {
-
-        console.error(
-            'TUX POS — Restoring order counter failed:',
-            error
-        );
-
-        return false;
-
-    }
-
-}
-
-
-
-
 
 /* =========================================================
    LOAD CURRENT SHIFT ORDERS

@@ -1,0 +1,76 @@
+.admin-report-shift-selector {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #d7e3f2;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.admin-report-shift-selector select {
+  max-width: min(320px, 70vw);
+  min-height: 32px;
+  padding: 5px 8px;
+  border: 1px solid #3b5068;
+  border-radius: 6px;
+  background: #171d28;
+  color: #f4f7fb;
+  font: inherit;
+}
+
+.admin-report-shift-history {
+  margin-top: 12px;
+  overflow: hidden;
+  border: 1px solid #26384d;
+  border-radius: 8px;
+  background: #111722;
+}
+
+.admin-report-shift-history h4 {
+  margin: 0;
+  padding: 10px 12px;
+  color: #b8d9f7;
+  font-size: 12px;
+}
+
+.admin-report-shift-history__table-wrap {
+  overflow-x: auto;
+}
+
+.admin-report-shift-history table {
+  width: 100%;
+  border-collapse: collapse;
+  color: #e4eaf2;
+  font-size: 11px;
+}
+
+.admin-report-shift-history th,
+.admin-report-shift-history td {
+  padding: 8px 10px;
+  border-top: 1px solid #26384d;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.admin-report-shift-history th {
+  color: #91a9c2;
+  font-weight: 700;
+}
+
+.admin-report-shift-history td[colspan] {
+  color: #aab7c6;
+  text-align: center;
+  white-space: normal;
+}
+
+@media (max-width: 600px) {
+  .admin-report-shift-selector {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .admin-report-shift-selector select {
+    flex: 1;
+    max-width: none;
+  }
+}

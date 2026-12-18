@@ -1,0 +1,175 @@
+#hawalk-view > .panel-box {
+  padding: 18px;
+  border: 1px solid rgba(142, 68, 173, 0.3);
+  border-radius: 14px;
+  background:
+    radial-gradient(ellipse at top right, rgba(142, 68, 173, 0.12), transparent 42%),
+    var(--tux-panel);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.16);
+}
+
+#hawalk-view > .panel-box > div:first-child {
+  gap: 14px;
+  padding: 2px 2px 14px;
+  margin-bottom: 16px !important;
+  border-bottom: 1px solid var(--tux-border);
+}
+
+#hawalk-view > .panel-box > div:first-child h2 {
+  color: var(--tux-text) !important;
+  font-size: 22px !important;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+#hawalk-view > .panel-box > div:first-child h2 + div {
+  color: var(--tux-muted) !important;
+  font-size: 12px !important;
+  margin-top: 5px !important;
+}
+
+#hawalk-view #refreshHawalkBtn,
+#hawalk-view #deleteHawalkDataBtn {
+  min-height: 34px;
+  border: 1px solid var(--tux-border-light) !important;
+  border-radius: 8px;
+  font-weight: 700;
+  transition: filter 0.15s ease, transform 0.15s ease;
+}
+
+#hawalk-view #refreshHawalkBtn:hover,
+#hawalk-view #deleteHawalkDataBtn:hover {
+  filter: brightness(1.12);
+  transform: translateY(-1px);
+}
+
+#hawalk-view #hawalkAdminSection {
+  padding: 16px !important;
+  border: 1px solid rgba(142, 68, 173, 0.38) !important;
+  border-radius: 12px !important;
+  background:
+    linear-gradient(145deg, rgba(142, 68, 173, 0.08), transparent 55%),
+    var(--tux-panel-2) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.025);
+}
+
+#hawalk-view #hawalkAdminSection > div:first-child {
+  gap: 12px;
+  padding-bottom: 12px;
+  margin-bottom: 12px !important;
+  border-bottom: 1px solid var(--tux-border);
+}
+
+#hawalk-view #hawalkAdminSection h3 {
+  color: #d7a8ff !important;
+  font-size: 16px !important;
+  font-weight: 800;
+}
+
+#hawalk-view #hawalkAdminSection h3 + div {
+  color: var(--tux-muted) !important;
+  font-size: 11px !important;
+  margin-top: 5px !important;
+}
+
+#hawalk-view #hawalkAdminSection > div:nth-child(2) {
+  overflow: auto;
+  border: 1px solid var(--tux-border);
+  border-radius: 9px;
+  background: var(--tux-bg-deep);
+}
+
+#hawalk-view #hawalkAdminSection .expenses-table {
+  min-width: 720px;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: transparent;
+}
+
+#hawalk-view #hawalkAdminSection .expenses-table th {
+  padding: 11px 12px;
+  background: var(--tux-panel);
+  color: var(--tux-text-soft);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+}
+
+#hawalk-view #hawalkAdminSection .expenses-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--tux-border-soft);
+  color: var(--tux-text-soft);
+  line-height: 1.5;
+}
+
+#hawalk-view #hawalkRequestsTableBody tr {
+  transition: background 0.15s ease;
+}
+
+#hawalk-view #hawalkRequestsTableBody tr:hover {
+  background: rgba(142, 68, 173, 0.08);
+}
+
+#hawalk-view #hawalkRequestsTableBody button {
+  min-height: 32px;
+  padding: 7px 11px !important;
+  border-radius: 7px !important;
+  transition: filter 0.15s ease, transform 0.15s ease;
+}
+
+#hawalk-view #hawalkRequestsTableBody button:hover {
+  filter: brightness(1.12);
+  transform: translateY(-1px);
+}
+
+#hawalk-view #hawalkOtherAdminRequests {
+  margin-top: 16px !important;
+  padding: 16px !important;
+  border: 1px solid var(--tux-border) !important;
+  border-radius: 12px !important;
+  background: var(--tux-bg-deep) !important;
+}
+
+#hawalk-view #hawalkOtherAdminRequests > h3 {
+  color: var(--tux-text) !important;
+  font-size: 15px;
+}
+
+#hawalk-view #hawalkOtherAdminRequests > p {
+  color: var(--tux-muted) !important;
+  font-size: 11px !important;
+  line-height: 1.5;
+}
+
+#hawalk-view #hawalkOtherAdminRequests table {
+  min-width: 720px !important;
+  border: 1px solid var(--tux-border);
+  border-radius: 8px;
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
+  background: var(--tux-panel);
+}
+
+@media (max-width: 600px) {
+  #hawalk-view > .panel-box {
+    padding: 10px;
+  }
+
+  #hawalk-view > .panel-box > div:first-child {
+    align-items: flex-start !important;
+    padding-bottom: 11px;
+  }
+
+  #hawalk-view > .panel-box > div:first-child > div:last-child {
+    width: 100%;
+  }
+
+  #hawalk-view #hawalkAdminSection {
+    padding: 11px !important;
+  }
+
+  #hawalk-view #hawalkAdminSection .expenses-table {
+    min-width: 680px;
+  }
+}

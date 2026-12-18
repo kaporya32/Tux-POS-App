@@ -110,6 +110,10 @@ async function loadTuxApplicationModules() {
       error
     );
 
+    if (typeof window.hideAppStartupLoader === 'function') {
+      window.hideAppStartupLoader();
+    }
+
     alert(
       'TUX POS could not start. ' +
       'Please refresh the page.'

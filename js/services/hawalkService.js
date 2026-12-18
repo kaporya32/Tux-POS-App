@@ -835,10 +835,6 @@ async function loadHawalkOtherRequestsFromSupabase() {
                 ? data
                 : [];
 
-        window.dispatchEvent(
-            new CustomEvent('tux-hawalk-other-updated')
-        );
-
         return window.hawalkOtherRequests;
 
     } catch (error) {
@@ -1027,7 +1023,26 @@ async function acceptHawalkOtherRequest(requestId) {
         );
     }
 
-    await loadHawalkOtherRequestsFromSupabase();
+    const requests = Array.isArray(window.hawalkOtherRequests)
+        ? window.hawalkOtherRequests
+        : [];
+    const existingIndex = requests.findIndex(
+        request => Number(request.id) === id
+    );
+
+    if (existingIndex >= 0) {
+        requests[existingIndex] = {
+            ...requests[existingIndex],
+            ...data
+        };
+    } else {
+        requests.unshift(data);
+    }
+
+    window.hawalkOtherRequests = requests;
+    window.dispatchEvent(
+        new CustomEvent('tux-hawalk-other-updated')
+    );
 
     return data;
 }
@@ -1086,7 +1101,26 @@ async function declineHawalkOtherRequest(requestId) {
         );
     }
 
-    await loadHawalkOtherRequestsFromSupabase();
+    const requests = Array.isArray(window.hawalkOtherRequests)
+        ? window.hawalkOtherRequests
+        : [];
+    const existingIndex = requests.findIndex(
+        request => Number(request.id) === id
+    );
+
+    if (existingIndex >= 0) {
+        requests[existingIndex] = {
+            ...requests[existingIndex],
+            ...data
+        };
+    } else {
+        requests.unshift(data);
+    }
+
+    window.hawalkOtherRequests = requests;
+    window.dispatchEvent(
+        new CustomEvent('tux-hawalk-other-updated')
+    );
 
     return data;
 }

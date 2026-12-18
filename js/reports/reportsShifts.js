@@ -623,6 +623,12 @@ async function finalizeEndShift() {
       ensureAdminReportFinance();
     }
 
+    if (
+      typeof loadAdminReportShiftFinances === 'function'
+    ) {
+      await loadAdminReportShiftFinances();
+    }
+
     /* =========================================================
        3. BUILD SNAPSHOT
        ========================================================= */
@@ -752,17 +758,19 @@ async function finalizeEndShift() {
        6. CAPTURE ADMIN REPORTS DAILY TOTALS
        ========================================================= */
 
-    const adminCashBeforeEnd = Number(
-      adminReportFinance.cash || 0
-    );
-
-    const adminInstaPayBeforeEnd = Number(
-      adminReportFinance.instaPay || 0
-    );
-
-    const adminDailyNetSalesBeforeEnd = Number(
-      adminReportFinance.dailyNetSales || 0
-    );
+    const shiftAdminFinance =
+      typeof getAdminReportShiftFinance === 'function'
+        ? getAdminReportShiftFinance(endingShiftId)
+        : {
+            cash: Number(adminReportFinance.cash || 0),
+            instaPay: Number(adminReportFinance.instaPay || 0)
+          };
+    const adminCashBeforeEnd =
+      Number(shiftAdminFinance.cash || 0);
+    const adminInstaPayBeforeEnd =
+      Number(shiftAdminFinance.instaPay || 0);
+    const adminDailyNetSalesBeforeEnd =
+      adminCashBeforeEnd + adminInstaPayBeforeEnd;
     snapshot.adminReports = {
       ...(snapshot.adminReports || {}),
       cash: adminCashBeforeEnd,

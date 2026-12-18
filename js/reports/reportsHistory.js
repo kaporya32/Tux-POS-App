@@ -51,7 +51,8 @@ function savedShiftMatchesId(shift, shiftId) {
    - Active shift
    - Current stock quantities
    - Workers
-   - Bank / Overall finance values
+   - Overall Bank / finance values
+   Reverses the deleted shifts' applied Admin Reports totals.
    ========================================================= */
 
 async function resetShiftHistory() {
@@ -77,8 +78,10 @@ async function resetShiftHistory() {
     '• Orders and order items\n' +
     '• Expenses and purchases\n' +
     '• Gam3ya orders\n\n' +
-    'Your active shift, current stock quantities, workers, ' +
-    'and Bank / Overall finance values will NOT be deleted.\n\n' +
+    'Admin Cash/InstaPay, Admin Bank, and Admin Profit will be reduced ' +
+    "by the deleted shifts' applied Admin amounts. Other Bank / Overall " +
+    'finance values will remain unchanged.\n\n' +
+    'Your active shift, current stock quantities, and workers will NOT be deleted.\n\n' +
     'This action cannot be undone.'
   );
 
@@ -243,6 +246,12 @@ async function resetShiftHistory() {
 
       await loadReportsFromSupabase();
 
+    }
+
+    if (
+      typeof refreshAdminFinanceAfterShiftDeletion === 'function'
+    ) {
+      await refreshAdminFinanceAfterShiftDeletion();
     }
 
 
@@ -953,7 +962,9 @@ async function deleteSelectedShift() {
       'DELETE ' + label + '?\n\n' +
       'This permanently deletes the shift, its orders and order items, ' +
       'expenses, Gam3ya records, and saved shift report.\n\n' +
-      'Bank / Overall values will not be changed.'
+      'Its applied Admin Cash/InstaPay will be removed from Admin Cash, ' +
+      'Admin Bank, and Admin Profit. Other Bank / Overall values will ' +
+      'not be changed.'
     )
   ) {
     return;
@@ -986,6 +997,12 @@ async function deleteSelectedShift() {
       typeof refreshReportsFromSupabase === 'function'
     ) {
       await refreshReportsFromSupabase();
+    }
+
+    if (
+      typeof refreshAdminFinanceAfterShiftDeletion === 'function'
+    ) {
+      await refreshAdminFinanceAfterShiftDeletion();
     }
 
 

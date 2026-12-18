@@ -36,6 +36,7 @@ window.loadKitchenOrdersFromSupabase = async function () {
     if (!currentShift || !currentShift.supabaseId) {
 
       kitchenOrders = [];
+      orderCounter = 1;
 
       renderKitchenBoard();
 
@@ -144,6 +145,23 @@ window.loadKitchenOrdersFromSupabase = async function () {
       };
 
     });
+
+    const highestOrderNumber = kitchenOrders.reduce(
+      function (highest, order) {
+        const orderNumber = Number(order.orderNum);
+
+        return Number.isFinite(orderNumber)
+          ? Math.max(highest, orderNumber)
+          : highest;
+      },
+      0
+    );
+
+    orderCounter = highestOrderNumber + 1;
+    localStorage.setItem(
+      'tuxOrderCounter',
+      String(orderCounter)
+    );
 
     renderKitchenBoard();
 

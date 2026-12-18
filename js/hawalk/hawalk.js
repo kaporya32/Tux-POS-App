@@ -2192,7 +2192,7 @@ function renderHawalkOtherWorkerHistory(requests) {
    RENDER ADMIN OTHER REQUESTS
    ========================================================= */
 
-async function renderHawalkOtherAdminRequests() {
+async function renderHawalkOtherAdminRequests(useCachedRequests) {
   const tbody = document.getElementById(
     'hawalkOtherAdminRequestsBody'
   );
@@ -2202,7 +2202,9 @@ async function renderHawalkOtherAdminRequests() {
   }
 
   try {
-    await loadHawalkOtherRequestsFromSupabase();
+    if (!useCachedRequests) {
+      await loadHawalkOtherRequestsFromSupabase();
+    }
 
     const requests = Array.isArray(
       window.hawalkOtherRequests
@@ -2424,8 +2426,6 @@ async function acceptHawalkOtherRequestFromUI(requestId) {
       'success'
     );
 
-    await renderHawalkOtherRequestsUI();
-
   } catch (error) {
     console.error(
       'TUX POS — Accept Other Request failed:',
@@ -2473,8 +2473,6 @@ async function declineHawalkOtherRequestFromUI(requestId) {
 
     await tuxAlert('Other Request declined.', 'success');
 
-    await renderHawalkOtherRequestsUI();
-
   } catch (error) {
     console.error(
       'TUX POS — Decline Other Request failed:',
@@ -2504,7 +2502,7 @@ async function declineHawalkOtherRequestFromUI(requestId) {
    RENDER OTHER REQUESTS BY ROLE
    ========================================================= */
 
-async function renderHawalkOtherRequestsUI() {
+async function renderHawalkOtherRequestsUI(useCachedRequests) {
   const role =
     typeof getActiveRole === 'function'
       ? String(getActiveRole()).trim().toLowerCase()
@@ -2518,7 +2516,9 @@ async function renderHawalkOtherRequestsUI() {
     ensureHawalkOtherWorkerForm();
 
     try {
-      await loadHawalkOtherRequestsFromSupabase();
+      if (!useCachedRequests) {
+        await loadHawalkOtherRequestsFromSupabase();
+      }
 
       renderHawalkOtherWorkerHistory(
         window.hawalkOtherRequests
@@ -2540,7 +2540,7 @@ async function renderHawalkOtherRequestsUI() {
   if (role === 'admin' || role === 'tuxadmin') {
     ensureHawalkOtherAdminContainer();
 
-    await renderHawalkOtherAdminRequests();
+    await renderHawalkOtherAdminRequests(useCachedRequests);
   }
 }
 
@@ -2565,7 +2565,7 @@ window.addEventListener(
       hawalkView &&
       hawalkView.classList.contains('active')
     ) {
-      renderHawalkOtherRequestsUI();
+      renderHawalkOtherRequestsUI(true);
     }
   }
 );

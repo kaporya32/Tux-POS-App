@@ -15,6 +15,598 @@
    ========================================================= */
 
 
+
+/* =========================================================
+   TUX POS — REPORT SALES
+   Sales Report
+   ========================================================= */
+
+
+
+let bestSellingCategorySales = [];
+
+function renderBestSellingCategoryReports(sales) {
+    if (Array.isArray(sales)) {
+        bestSellingCategorySales = sales;
+    }
+
+    const categoryOptions = [
+        {
+            key: 'sandwiches',
+            label: 'Sandwiches & Burgers',
+            badge: 'SANDWICHES',
+            title: 'OTHER SANDWICHES & BURGERS'
+        },
+        {
+            key: 'combos',
+            label: 'Combos & Meals',
+            badge: 'COMBOS',
+            title: 'OTHER COMBOS & MEALS'
+        },
+        {
+            key: 'fries',
+            label: 'Fries & Loaded',
+            badge: 'FRIES',
+            title: 'OTHER FRIES & LOADED'
+        },
+        {
+            key: 'hawawshi',
+            label: 'Hawawshi',
+            badge: 'HAWAWSHI',
+            title: 'OTHER HAWAWSHI'
+        },
+        {
+            key: 'drinks',
+            label: 'Drinks',
+            badge: 'DRINKS',
+            title: 'OTHER DRINKS'
+        },
+        {
+            key: 'dessert',
+            label: 'Zalabya',
+            badge: 'ZALABYA',
+            title: 'OTHER ZALABYA'
+        },
+        {
+            key: 'extras',
+            label: 'Extras',
+            badge: 'EXTRAS',
+            title: 'OTHER EXTRAS'
+        }
+    ];
+
+    const select = document.getElementById(
+        'bestSellingCategorySelect'
+    );
+    const content = document.getElementById(
+        'bestSellingCategoryContent'
+    );
+
+    if (!content) return;
+
+    if (select) {
+        const previousValue = select.value;
+        select.replaceChildren();
+
+        categoryOptions.forEach(function (category) {
+            const option = document.createElement('option');
+            option.value = category.key;
+            option.textContent = category.label;
+            select.appendChild(option);
+        });
+
+        select.value = categoryOptions.some(function (category) {
+            return category.key === previousValue;
+        })
+            ? previousValue
+            : categoryOptions[0].key;
+    }
+
+    const selectedKey = select
+        ? select.value
+        : categoryOptions[0].key;
+    const selectedCategory = categoryOptions.find(function (category) {
+        return category.key === selectedKey;
+    }) || categoryOptions[0];
+    const categories = [selectedCategory];
+
+    content.innerHTML = `
+        <div class="best-selling-category__header">
+            <div>
+                <h3>${selectedCategory.label.toUpperCase()}</h3>
+                <p>Top performing ${selectedCategory.label.toLowerCase()} products</p>
+            </div>
+            <span class="best-selling-category__badge ${selectedCategory.key === 'combos' ? 'best-selling-category__badge--combo' : ''}">
+                ${selectedCategory.badge}
+            </span>
+        </div>
+
+        <div class="best-selling-stats">
+            <div class="best-selling-stat">
+                <span class="best-selling-stat__label">TOTAL UNITS</span>
+                <strong id="bestSellingUnits">0</strong>
+            </div>
+            <div class="best-selling-stat">
+                <span class="best-selling-stat__label">TOTAL REVENUE</span>
+                <strong id="bestSellingRevenue">0.00 LE</strong>
+            </div>
+            <div class="best-selling-stat">
+                <span class="best-selling-stat__label">BEST SELLER</span>
+                <strong id="bestSellingBestSeller">No sales yet</strong>
+            </div>
+        </div>
+
+        <div class="best-selling-panel">
+            <div class="best-selling-panel__header">
+                <h4>TOP 3 PRODUCTS</h4>
+                <span>By units sold</span>
+            </div>
+            <div id="bestSellingChart"></div>
+        </div>
+
+        <div id="bestSellingOthers"></div>
+    `;
+
+    function getItemCategory(item) {
+
+        const savedCategory =
+            String(item.category || '').trim().toLowerCase();
+
+        if (savedCategory) return savedCategory;
+
+        const itemName =
+            String(item.name || item.productName || '')
+                .trim()
+                .toLowerCase();
+
+        if (!itemName) return '';
+
+        const menu =
+            typeof menuItems !== 'undefined' ? menuItems : {};
+
+        for (const category of Object.keys(menu)) {
+
+            const categoryItems = menu[category];
+
+            if (!Array.isArray(categoryItems)) continue;
+
+            const found = categoryItems.some(function (menuItem) {
+                return String(menuItem.name || '')
+                    .trim()
+                    .toLowerCase() === itemName;
+            });
+
+            if (found) return String(category).toLowerCase();
+        }
+
+        const extras =
+            typeof extrasItems !== 'undefined' &&
+            Array.isArray(extrasItems)
+                ? extrasItems
+                : [];
+        const foundExtra = extras.some(function (menuItem) {
+            return String(menuItem.name || '')
+                .trim()
+                .toLowerCase() === itemName;
+        });
+
+        if (foundExtra) return 'extras';
+
+        return '';
+    }
+
+    function normalizeCategory(category) {
+
+        const value = String(category || '').toLowerCase();
+
+        if (value.includes('sandwich') || value.includes('burger')) {
+            return 'sandwiches';
+        }
+
+        if (value.includes('combo') || value.includes('meal')) {
+            return 'combos';
+        }
+
+        if (value.includes('fries') || value.includes('fry') || value.includes('loaded')) {
+            return 'fries';
+        }
+
+        if (value.includes('hawawshi')) {
+            return 'hawawshi';
+        }
+
+        if (value.includes('drink')) {
+            return 'drinks';
+        }
+
+        if (value.includes('zalabya') || value.includes('dessert')) {
+            return 'dessert';
+        }
+
+        if (value.includes('extra')) {
+            return 'extras';
+        }
+
+        return value;
+    }
+
+    function escapeHtml(value) {
+        return String(value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    categories.forEach(function (config) {
+
+        const productTotals = {};
+
+        let totalUnits = 0;
+        let totalRevenue = 0;
+
+        bestSellingCategorySales.forEach(function (order) {
+
+            if (String(order.status || '').toLowerCase() !== 'done') {
+                return;
+            }
+
+            const items =
+                Array.isArray(order.items) ? order.items : [];
+
+            items.forEach(function (item) {
+
+                const category = normalizeCategory(
+                    getItemCategory(item)
+                );
+
+                if (category !== config.key) return;
+
+                const name = String(
+                    item.name || item.productName || 'Unknown item'
+                ).trim();
+
+                const quantity = Math.max(
+                    0,
+                    Number(item.qty ?? item.quantity ?? 0) || 0
+                );
+
+                const price = Math.max(
+                    0,
+                    Number(item.price ?? 0) || 0
+                );
+
+                if (quantity <= 0) return;
+
+                if (!productTotals[name]) {
+                    productTotals[name] = {
+                        name: name,
+                        quantity: 0,
+                        revenue: 0
+                    };
+                }
+
+                productTotals[name].quantity += quantity;
+                productTotals[name].revenue += price * quantity;
+
+                totalUnits += quantity;
+                totalRevenue += price * quantity;
+
+            });
+
+        });
+
+        const products = Object.values(productTotals).sort(
+            (a, b) => b.quantity - a.quantity || b.revenue - a.revenue
+        );
+
+        const topProducts = products.slice(0, 3);
+        const otherProducts = products.slice(3);
+
+        // SUMMARY CARDS
+
+        const unitsElement = document.getElementById('bestSellingUnits');
+        const revenueElement = document.getElementById('bestSellingRevenue');
+        const bestSellerElement = document.getElementById('bestSellingBestSeller');
+
+        if (unitsElement) {
+            unitsElement.innerText = totalUnits;
+        }
+
+        if (revenueElement) {
+            revenueElement.innerText = totalRevenue.toFixed(2) + ' LE';
+        }
+
+        if (bestSellerElement) {
+            bestSellerElement.innerText =
+                products.length ? products[0].name : 'No sales yet';
+        }
+
+        // TOP 3 BAR CHART
+
+        const chartElement = document.getElementById('bestSellingChart');
+
+        if (chartElement) {
+
+            if (!topProducts.length) {
+
+                chartElement.innerHTML = `
+                    <div class="best-chart__empty">
+                        No sales recorded for this category.
+                    </div>
+                `;
+
+            } else {
+
+                const highestQuantity = Math.max(
+                    ...topProducts.map(product => product.quantity)
+                );
+
+                chartElement.innerHTML = `
+                    <div class="best-chart">
+                        <div class="best-chart__columns">
+
+                            ${topProducts.map(function (product, index) {
+
+                    const barHeight = Math.max(
+                        8,
+                        (product.quantity / highestQuantity) * 160
+                    );
+
+                    return `
+                                    <div class="best-chart__item">
+
+                                        <span class="best-chart__value">
+                                            ${product.quantity}
+                                        </span>
+
+                                        <div class="best-chart__bar-wrapper">
+                                            <div
+                                                class="best-chart__bar best-chart__bar--${index + 1}"
+                                                style="height:${barHeight}px"
+                                                title="${escapeHtml(product.name)}: ${product.quantity} units"
+                                            ></div>
+                                        </div>
+
+                                        <span class="best-chart__name">
+                                            ${escapeHtml(product.name)}
+                                        </span>
+
+                                        <span class="best-chart__revenue">
+                                            ${product.revenue.toFixed(2)} LE
+                                        </span>
+
+                                    </div>
+                                `;
+
+                }).join('')}
+
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        // OTHER PRODUCTS TABLE
+
+        const othersElement = document.getElementById('bestSellingOthers');
+
+        if (othersElement) {
+
+            if (!otherProducts.length) {
+
+                othersElement.innerHTML = `
+                    <div class="best-chart__empty">
+                        No other products.
+                    </div>
+                `;
+
+            } else {
+
+                othersElement.innerHTML = `
+                    <div class="best-others">
+
+                        <h4 class="best-others__title">
+                            ${config.title}
+                        </h4>
+
+                        <div class="best-others__table">
+
+                            <div class="best-others__row best-others__header">
+                                <span>PRODUCT</span>
+                                <span>UNITS</span>
+                                <span>REVENUE</span>
+                            </div>
+
+                            ${otherProducts.map(function (product) {
+
+                    return `
+                                    <div class="best-others__row">
+
+                                        <span class="best-others__name">
+                                            ${escapeHtml(product.name)}
+                                        </span>
+
+                                        <span class="best-others__units">
+                                            ${product.quantity}
+                                        </span>
+
+                                        <span class="best-others__revenue">
+                                            ${product.revenue.toFixed(2)} LE
+                                        </span>
+
+                                    </div>
+                                `;
+
+                }).join('')}
+
+                        </div>
+
+                        <div class="best-others__total">
+                            <span>
+                                Other products: ${otherProducts.length}
+                            </span>
+
+                            <span>
+                                ${otherProducts.reduce(
+                    (sum, product) => sum + product.quantity, 0
+                )} units
+                            </span>
+                        </div>
+
+                    </div>
+                `;
+            }
+        }
+
+    });
+}
+
+
+
+
+/* =========================================================
+   RESET BEST SELLING REPORTS
+   Visual reset only - DOES NOT delete sales or orders
+   ========================================================= */
+
+
+async function resetBestSellingReports() {
+
+    const confirmed = confirm(
+        'RESET BEST SELLING REPORTS?\n\n' +
+        'This will permanently delete all order items belonging to completed orders.\n\n' +
+        'All categories will be included.\n\n' +
+        'Orders, pending items, and cancelled items will remain.\n\n' +
+        'This action cannot be undone. Continue?'
+    );
+
+    if (!confirmed) return;
+
+    try {
+
+        // 1. Load all completed order IDs.
+        const {
+            data: completedOrders,
+            error: ordersError
+        } = await supabaseClient
+            .from('orders')
+            .select('id')
+         .not('id', 'is', null);
+
+        if (ordersError) {
+            throw ordersError;
+        }
+
+        if (!completedOrders || completedOrders.length === 0) {
+
+            alert('No completed orders found.');
+
+            return;
+        }
+
+        const completedOrderIds = completedOrders.map(
+            function (order) {
+                return order.id;
+            }
+        );
+
+        // 2. Confirm the number of orders affected.
+        const finalConfirmation = confirm(
+            'Found ' + completedOrderIds.length +
+            ' completed orders.\n\n' +
+            'Their product details will be permanently deleted from order_items.\n\n' +
+            'The orders themselves will remain.\n\n' +
+            'Are you absolutely sure?'
+        );
+
+        if (!finalConfirmation) return;
+
+        // 3. Delete order items in batches.
+        let deletedCount = 0;
+
+        for (
+            let i = 0;
+            i < completedOrderIds.length;
+            i += 100
+        ) {
+
+            const batch = completedOrderIds.slice(
+                i,
+                i + 100
+            );
+
+            const {
+                data: deletedItems,
+                error: deleteError
+            } = await supabaseClient
+                .from('order_items')
+                .delete()
+                .in('order_id', batch)
+                .select('id');
+
+            if (deleteError) {
+                throw deleteError;
+            }
+
+            deletedCount += (deletedItems || []).length;
+        }
+
+        // 4. Reload all report data from Supabase.
+        if (typeof loadReportSalesFromSupabase === 'function') {
+            await loadReportSalesFromSupabase();
+        }
+
+        // 5. Refresh the reports.
+        if (typeof renderSalesReport === 'function') {
+            renderSalesReport();
+        }
+
+        alert(
+            'Best Selling Reports reset successfully!\n\n' +
+            'Deleted items: ' + deletedCount +
+            '\nCompleted orders preserved: ' +
+            completedOrderIds.length
+        );
+
+        console.log(
+            'TUX POS — Best Selling reset completed:',
+            {
+                completedOrders: completedOrderIds.length,
+                deletedItems: deletedCount
+            }
+        );
+
+    } catch (error) {
+
+        console.error(
+            'TUX POS — Best Selling reset failed:',
+            error
+        );
+
+        alert(
+            'Could not reset Best Selling Reports.\n\n' +
+            error.message
+        );
+    }
+}
+
+
+
+/* =========================================================
+   SALES REPORT — REPORTS PAGE
+   TUX POS
+
+   - Preserves current financial calculations
+   - Preserves Admin Reports
+   - Preserves Gard and Gam3ya reports
+   - Displays orders from the active shift only
+   - Overall Delivery includes CLOSED shifts only
+   - Adds selectable best-selling reports for all menu categories
+   ========================================================= */
+
+
 function renderSalesReport() {
 
     /* =====================================================
@@ -81,6 +673,14 @@ function renderSalesReport() {
 
 
     /* =====================================================
+       BEST-SELLING PRODUCTS
+       SELECTED MENU CATEGORY
+       ===================================================== */
+  renderBestSellingCategoryReports(
+    Array.isArray(reportSales) ? reportSales : []
+);
+
+    /* =====================================================
        CURRENT SHIFT EXPENSES
        ===================================================== */
 
@@ -104,9 +704,15 @@ function renderSalesReport() {
     ensureMonthlyFinance();
 
 
+    const bankAmount =
+        Number(monthlyFinance.bank || 0);
     const netProfit =
-        Number(monthlyFinance.bank || 0) -
+        bankAmount -
         Number(monthlyFinance.overallExpenses || 0);
+    const pureMarginPercent =
+        bankAmount === 0
+            ? 0
+            : (netProfit / bankAmount) * 100;
 
 
     /* =====================================================
@@ -176,8 +782,8 @@ function renderSalesReport() {
 
     const activeShiftId =
         currentShift &&
-        currentShift.active === true &&
-        currentShift.supabaseId
+            currentShift.active === true &&
+            currentShift.supabaseId
             ? String(currentShift.supabaseId)
             : null;
 
@@ -206,7 +812,7 @@ function renderSalesReport() {
         const orderTime = new Date(orderDate).getTime();
 
         return Number.isFinite(orderTime) &&
-               orderTime >= deliveryResetTime;
+            orderTime >= deliveryResetTime;
 
     }
 
@@ -397,6 +1003,11 @@ function renderSalesReport() {
         netProfit.toFixed(2) + ' LE'
     );
 
+    setReportValue(
+        'repPureMargin',
+        pureMarginPercent.toFixed(2) + '%'
+    );
+
 
     const netProfitElement =
         document.getElementById('repNetProfit');
@@ -408,6 +1019,16 @@ function renderSalesReport() {
                 ? '#2ecc71'
                 : '#e74c3c';
 
+    }
+
+    const pureMarginElement =
+        document.getElementById('repPureMargin');
+
+    if (pureMarginElement) {
+        pureMarginElement.style.color =
+            pureMarginPercent >= 0
+                ? '#2ecc71'
+                : '#e74c3c';
     }
 
 
@@ -612,7 +1233,7 @@ function renderSalesReport() {
                 ? '#e74c3c'
                 : (
                     status === 'done' ||
-                    status === 'completed'
+                        status === 'completed'
                         ? '#2ecc71'
                         : '#f1c40f'
                 );
@@ -623,7 +1244,7 @@ function renderSalesReport() {
                 ? 'Cancelled'
                 : (
                     status === 'done' ||
-                    status === 'completed'
+                        status === 'completed'
                         ? 'Completed'
                         : 'Preparing'
                 );
@@ -712,7 +1333,7 @@ function renderSalesReport() {
 
                             ${cleanOrderNotes.map(function (note) {
 
-                                return `
+                    return `
                                     <li style="
                                         margin-bottom:3px;
                                         overflow-wrap:anywhere;
@@ -721,7 +1342,7 @@ function renderSalesReport() {
                                     </li>
                                 `;
 
-                            }).join('')}
+                }).join('')}
 
                         </ol>
 
