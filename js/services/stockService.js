@@ -1023,21 +1023,26 @@ async function loadRecipesFromSupabase() {
     (data || []).forEach(
       function (recipe) {
 
+        const recipeItemId =
+          recipe.extra_id ||
+          recipe.menu_item_id;
+
+
         if (
           !recipes[
-          recipe.menu_item_id
+            recipeItemId
           ]
         ) {
 
           recipes[
-            recipe.menu_item_id
+            recipeItemId
           ] = {};
 
         }
 
 
         recipes[
-          recipe.menu_item_id
+          recipeItemId
         ][
           recipe.stock_item_id
         ] =
@@ -1081,7 +1086,8 @@ async function loadRecipesFromSupabase() {
 
 async function saveRecipeToSupabase(
   menuItemId,
-  recipeData
+  recipeData,
+  isExtra
 ) {
 
   if (
@@ -1113,7 +1119,7 @@ async function saveRecipeToSupabase(
         .from('recipes')
         .delete()
         .eq(
-          'menu_item_id',
+          isExtra ? 'extra_id' : 'menu_item_id',
           menuItemId
         );
 
@@ -1161,7 +1167,10 @@ async function saveRecipeToSupabase(
           rows.push({
 
             menu_item_id:
-              menuItemId,
+              isExtra ? null : menuItemId,
+
+            extra_id:
+              isExtra ? menuItemId : null,
 
             stock_item_id:
               stockItemId,
@@ -1277,7 +1286,8 @@ async function saveRecipeToSupabase(
    ========================================================= */
 
 async function deleteRecipeFromSupabase(
-  menuItemId
+  menuItemId,
+  isExtra
 ) {
 
   if (
@@ -1298,7 +1308,7 @@ async function deleteRecipeFromSupabase(
         .from('recipes')
         .delete()
         .eq(
-          'menu_item_id',
+          isExtra ? 'extra_id' : 'menu_item_id',
           menuItemId
         );
 
@@ -1429,6 +1439,41 @@ function findMenuItemByName(
 
     }
   );
+
+
+  if (!found) {
+
+    const extras =
+      Array.isArray(
+        extrasItems
+      )
+        ? extrasItems
+        : [];
+
+
+    found =
+      extras.find(
+        function (item) {
+
+          return (
+            String(
+              item.name
+            )
+              .trim()
+              .toLowerCase()
+          ) ===
+            (
+              String(
+                itemName
+              )
+                .trim()
+                .toLowerCase()
+            );
+
+        }
+      ) || null;
+
+  }
 
 
   return found;
@@ -1710,7 +1755,7 @@ async function deductStockForOrder(ord, action = 'deduct') {
       return false;
     }
 
-    const productId = String(
+    let productId = String(
       orderItem.product_id ??
       orderItem.productId ??
       orderItem.menu_item_id ??
@@ -1719,16 +1764,24 @@ async function deductStockForOrder(ord, action = 'deduct') {
       ''
     ).trim();
 
-    // Skip items without product IDs.
-    // They remain in the order but do not require stock deduction.
+    const productName =
+      orderItem.product_name ||
+      orderItem.productName ||
+      orderItem.name ||
+      'Unknown item';
+
     if (!productId) {
+      const matchedItem =
+        findMenuItemByName(productName);
 
-      const productName =
-        orderItem.product_name ||
-        orderItem.productName ||
-        orderItem.name ||
-        'Unknown item';
+      if (matchedItem && matchedItem.id) {
+        productId = String(matchedItem.id).trim();
+      }
+    }
 
+    // Skip items without product IDs.
+    // Unknown products remain in the order but cannot use a recipe.
+    if (!productId) {
       skippedProducts.push({
         productId: null,
         productName
@@ -1741,12 +1794,6 @@ async function deductStockForOrder(ord, action = 'deduct') {
 
       continue;
     }
-
-    const productName =
-      orderItem.product_name ||
-      orderItem.productName ||
-      orderItem.name ||
-      productId;
 
     const recipe = recipes[productId];
 

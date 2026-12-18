@@ -552,6 +552,21 @@ function formatCustomerMoney(value) {
   }) + ' EGP';
 }
 
+function getCustomerFoodSpend(order) {
+  const discount = Math.max(0, Number(order.discount || 0));
+
+  if (order.subtotal !== null && order.subtotal !== undefined) {
+    return Math.max(0, Number(order.subtotal || 0) - discount);
+  }
+
+  const deliveryFee = Math.max(
+    0,
+    Number(order.delivery_fee ?? order.deliveryFee ?? 0)
+  );
+
+  return Math.max(0, Number(order.total || 0) - deliveryFee);
+}
+
 async function loadCustomerOrderHistory(customer) {
   if (!canManageCustomers()) {
     throw new Error('Permission denied.');
@@ -581,6 +596,8 @@ async function loadCustomerOrderHistory(customer) {
         customer_phone,
         customer_address,
         total,
+        subtotal,
+        discount,
         status,
         created_at,
         delivery_fee,
@@ -685,7 +702,7 @@ async function refreshCustomerProfileData(customer) {
     );
 
     const totalSpent = completedOrders.reduce(
-      (sum, order) => sum + Number(order.total || 0),
+      (sum, order) => sum + getCustomerFoodSpend(order),
       0
     );
 
@@ -741,6 +758,11 @@ function renderCustomerOrderHistory(orders) {
       ? order.order_items
       : [];
 
+    const deliveryFee = Math.max(
+      0,
+      Number(order.delivery_fee ?? order.deliveryFee ?? 0) || 0
+    );
+
     return `
       <div class="customer-order-card">
         <div class="customer-order-header">
@@ -775,6 +797,13 @@ function renderCustomerOrderHistory(orders) {
             : '<p>No item details available.</p>'
           }
         </div>
+
+        ${deliveryFee > 0
+          ? `<div class="customer-order-delivery" style="text-align:right;font-size:12px;color:#aaa;">
+              (${formatCustomerMoney(deliveryFee)} delivery)
+            </div>`
+          : ''
+        }
 
         <div class="customer-order-total">
           <span>Order Total</span>
@@ -819,6 +848,9 @@ async function loadCustomerSummary() {
       .select(`
         id,
         total,
+        subtotal,
+        discount,
+        delivery_fee,
         status,
         customer_name,
         customer_phone,
@@ -870,7 +902,7 @@ async function loadCustomerSummary() {
   if (totalSpending) {
     totalSpending.textContent = formatCustomerMoney(
       completedOrders.reduce(
-        (sum, order) => sum + Number(order.total || 0),
+        (sum, order) => sum + getCustomerFoodSpend(order),
         0
       )
     );

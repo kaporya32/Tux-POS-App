@@ -1271,6 +1271,46 @@ function getAllSellableMenuItems() {
   );
 
 
+  (extrasItems || []).forEach(
+    function (item) {
+
+      if (
+        item &&
+        item.id &&
+        item.name &&
+        item.active !== false
+      ) {
+
+        const alreadyExists =
+          items.some(
+            function (existing) {
+
+              return (
+                existing.id ===
+                item.id
+              );
+
+            }
+          );
+
+
+        if (!alreadyExists) {
+
+          items.push({
+            id: item.id,
+            name: 'Extra - ' + item.name,
+            recipeName: item.name,
+            isExtra: true
+          });
+
+        }
+
+      }
+
+    }
+  );
+
+
   return items;
 
 }
@@ -1313,6 +1353,9 @@ function populateRecipeItemSelect() {
 
       opt.value =
         item.id;
+
+      opt.dataset.isExtra =
+        item.isExtra ? 'true' : 'false';
 
 
       opt.textContent =
@@ -1497,6 +1540,15 @@ async function saveRecipe() {
   const menuItemId =
     select.value;
 
+  const selectedOption =
+    select.options[
+      select.selectedIndex
+    ];
+
+  const isExtra =
+    selectedOption &&
+    selectedOption.dataset.isExtra === 'true';
+
 
   if (!menuItemId) {
 
@@ -1549,7 +1601,8 @@ async function saveRecipe() {
   const saved =
     await saveRecipeToSupabase(
       menuItemId,
-      newRecipe
+      newRecipe,
+      isExtra
     );
 
 
@@ -1557,12 +1610,6 @@ async function saveRecipe() {
 
 
   renderRecipeEditor();
-
-
-  const selectedOption =
-    document.querySelector(
-      '#recipeItemSelect option:checked'
-    );
 
 
   const productName =
@@ -1604,15 +1651,17 @@ async function resetRecipeToDefault() {
   const menuItemId =
     select.value;
 
-
-  if (!menuItemId) return;
-
-
   const selectedOption =
     select.options[
       select.selectedIndex
     ];
 
+  const isExtra =
+    selectedOption &&
+    selectedOption.dataset.isExtra === 'true';
+
+
+  if (!menuItemId) return;
 
   const productName =
     selectedOption
@@ -1635,7 +1684,8 @@ async function resetRecipeToDefault() {
 
   const deleted =
     await deleteRecipeFromSupabase(
-      menuItemId
+      menuItemId,
+      isExtra
     );
 
 

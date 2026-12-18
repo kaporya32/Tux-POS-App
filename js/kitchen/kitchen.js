@@ -423,10 +423,6 @@ function renderKitchenBoard() {
 
       ord.items.forEach(function (it) {
 
-        const itemTotal =
-          Number(it.price || 0) *
-          Number(it.qty || 1);
-
         let extrasHtml = '';
 
         if (
@@ -439,19 +435,12 @@ function renderKitchenBoard() {
             const extraName =
               getKitchenExtraName(extra);
 
-            const extraPrice =
-              getKitchenExtraPrice(extra);
-
             if (!extraName) {
               return;
             }
 
             extrasHtml += `
               <div style="
-                display:flex;
-                justify-content:space-between;
-                align-items:center;
-                gap:10px;
                 padding-left:22px;
                 margin-top:4px;
                 font-size:13px;
@@ -460,13 +449,6 @@ function renderKitchenBoard() {
                 <span>
                   + ${escapeKitchenPrintText(extraName)}
                 </span>
-
-                <strong style="
-                  color:#d6d6d6;
-                  white-space:nowrap;
-                ">
-                  ${extraPrice.toFixed(2)} LE
-                </strong>
               </div>
             `;
           });
@@ -485,10 +467,6 @@ function renderKitchenBoard() {
                 ${Number(it.qty || 1)}×
                 ${escapeKitchenPrintText(it.name)}
               </span>
-
-              <strong style="white-space:nowrap;">
-                ${itemTotal.toFixed(2)} LE
-              </strong>
             </div>
 
             ${extrasHtml}

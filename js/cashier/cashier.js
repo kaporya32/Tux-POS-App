@@ -1826,6 +1826,19 @@ async function sendToGamiya() {
 
       });
 
+      if (!productId) {
+        const foundExtra = (extrasItems || []).find(function (extra) {
+          return (
+            String(extra.name).trim().toLowerCase() ===
+            String(item.name).trim().toLowerCase()
+          );
+        });
+
+        if (foundExtra && foundExtra.id) {
+          productId = String(foundExtra.id).trim();
+        }
+      }
+
     }
 
     return {
