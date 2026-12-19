@@ -616,7 +616,8 @@ async function updateStockItemInSupabase(
   stockId,
   openingQuantity,
   currentQuantity,
-  minimumQuantity
+  minimumQuantity,
+  unit
 ) {
 
   if (
@@ -648,6 +649,17 @@ async function updateStockItemInSupabase(
         )
 
     };
+
+    if (unit !== undefined) {
+      const newUnit = String(unit || '').trim();
+
+      if (!newUnit) {
+        alert('Please enter a stock unit.');
+        return null;
+      }
+
+      payload.unit = newUnit;
+    }
 
 
     const {

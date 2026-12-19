@@ -60,7 +60,7 @@
 
   line-height: 1.15;
 
-  color: var(--tux-muted);
+  color: var(--tux-green-dark);
 }
 
 #cashier-view .cart-table-header span,
@@ -82,7 +82,7 @@
 
 #cashier-view .total-box {
   flex-shrink: 0;
-
+  color: var(--tux-green-dark);
   font-size: 12px;
 
   font-weight: 800;
@@ -211,5 +211,3 @@ select:focus-visible {
     font-family: monospace;
   }
 }
-
-

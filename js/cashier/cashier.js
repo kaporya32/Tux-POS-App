@@ -365,6 +365,249 @@ function populateDeleteMenuSelect() {
 
     select.appendChild(opt);
   });
+
+  populateMenuItemEditSelect();
+}
+
+function populateMenuItemEditSelect() {
+  const select =
+    document.getElementById('editMenuItemSelect');
+
+  if (!select) return;
+
+  const previousSelection = select.value;
+  select.innerHTML = '';
+
+  const placeholder = document.createElement('option');
+  placeholder.value = '';
+  placeholder.textContent = 'Select a menu item';
+  select.appendChild(placeholder);
+
+  Object.keys(menuItems).forEach(function (category) {
+    const items = menuItems[category];
+
+    if (!Array.isArray(items)) return;
+
+    items.forEach(function (item) {
+      const option = document.createElement('option');
+      option.value = String(item.id);
+      option.textContent =
+        (MENU_CATEGORY_LABELS[category] || category) +
+        ' - ' +
+        item.name;
+      select.appendChild(option);
+    });
+  });
+
+  if (previousSelection) {
+    select.value = previousSelection;
+  }
+
+  loadMenuItemForEdit();
+}
+
+function loadMenuItemForEdit() {
+  const select =
+    document.getElementById('editMenuItemSelect');
+
+  const nameInput =
+    document.getElementById('editMenuItemName');
+
+  const priceInput =
+    document.getElementById('editMenuItemPrice');
+
+  const positionSelect =
+    document.getElementById('editMenuItemPosition');
+
+  if (!select || !nameInput || !priceInput || !positionSelect) {
+    return;
+  }
+
+  let selectedItem = null;
+  let selectedCategory = null;
+
+  Object.keys(menuItems).some(function (category) {
+    const items = menuItems[category];
+
+    if (!Array.isArray(items)) return false;
+
+    const item = items.find(function (entry) {
+      return String(entry.id) === select.value;
+    });
+
+    if (!item) return false;
+
+    selectedItem = item;
+    selectedCategory = category;
+    return true;
+  });
+
+  positionSelect.innerHTML = '';
+
+  if (!selectedItem) {
+    nameInput.value = '';
+    priceInput.value = '';
+    return;
+  }
+
+  nameInput.value = selectedItem.name;
+  priceInput.value = String(selectedItem.price);
+
+  const categoryItems = menuItems[selectedCategory];
+  const currentIndex = categoryItems.findIndex(function (item) {
+    return String(item.id) === String(selectedItem.id);
+  });
+
+  categoryItems.forEach(function (item, index) {
+    const option = document.createElement('option');
+    option.value = String(index + 1);
+    option.textContent = `${index + 1}. ${item.name}`;
+    option.selected = index === currentIndex;
+    positionSelect.appendChild(option);
+  });
+}
+
+async function saveMenuItemEdit() {
+  if (
+    typeof blockTuxPosMenuMutation === 'function' &&
+    blockTuxPosMenuMutation('edit menu items')
+  ) {
+    return;
+  }
+
+  const select =
+    document.getElementById('editMenuItemSelect');
+
+  const nameInput =
+    document.getElementById('editMenuItemName');
+
+  const priceInput =
+    document.getElementById('editMenuItemPrice');
+
+  const positionSelect =
+    document.getElementById('editMenuItemPosition');
+
+  const saveButton =
+    document.getElementById('saveMenuItemEditBtn');
+
+  if (!select || !select.value || !nameInput || !priceInput || !positionSelect) {
+    alert('Choose a menu item to edit.');
+    return;
+  }
+
+  const name = nameInput.value.trim();
+  const priceValue = priceInput.value.trim();
+  const price = Number(priceValue);
+  const newPosition = Number(positionSelect.value);
+
+  if (
+    !name ||
+    !priceValue ||
+    !Number.isFinite(price) ||
+    price < 0
+  ) {
+    alert('Enter a valid item name and price.');
+    return;
+  }
+
+  let category = null;
+  let item = null;
+
+  Object.keys(menuItems).some(function (menuCategory) {
+    const items = menuItems[menuCategory];
+
+    if (!Array.isArray(items)) return false;
+
+    const foundItem = items.find(function (entry) {
+      return String(entry.id) === select.value;
+    });
+
+    if (!foundItem) return false;
+
+    category = menuCategory;
+    item = foundItem;
+    return true;
+  });
+
+  if (!item || !category) {
+    alert('The selected menu item could not be found.');
+    populateMenuItemEditSelect();
+    return;
+  }
+
+  const categoryItems = menuItems[category];
+
+  if (
+    !Number.isInteger(newPosition) ||
+    newPosition < 1 ||
+    newPosition > categoryItems.length
+  ) {
+    alert('Choose a valid position within this category.');
+    return;
+  }
+
+  const reorderedItems = categoryItems.slice();
+  const currentIndex = reorderedItems.findIndex(function (entry) {
+    return String(entry.id) === String(item.id);
+  });
+
+  reorderedItems.splice(currentIndex, 1);
+  reorderedItems.splice(newPosition - 1, 0, item);
+
+  if (saveButton) {
+    saveButton.disabled = true;
+  }
+
+  try {
+    const updatedItem = await updateMenuItemInSupabase(
+      item.id,
+      name,
+      price
+    );
+
+    if (!updatedItem) {
+      throw new Error('The menu item update was not confirmed.');
+    }
+
+    item.name = updatedItem.name;
+    item.price = Number(updatedItem.price);
+    menuItems[category] = reorderedItems;
+
+    const sortOrderSaved = await saveMenuSortOrder(category);
+
+    if (sortOrderSaved === false) {
+      throw new Error('The menu item position could not be saved.');
+    }
+
+    renderMenu();
+    populateDeleteMenuSelect();
+    alert('Menu item changes saved.');
+  } catch (error) {
+    console.error(
+      'TUX POS — Failed to save menu item changes:',
+      error
+    );
+
+    try {
+      await loadMenuFromSupabase();
+      renderMenu();
+      populateDeleteMenuSelect();
+    } catch (refreshError) {
+      console.error(
+        'TUX POS — Could not refresh menu after an edit failure:',
+        refreshError
+      );
+    }
+
+    alert(
+      'Could not save the menu item changes. ' +
+      String(error.message || 'Check the console for details.')
+    );
+  } finally {
+    if (saveButton) {
+      saveButton.disabled = false;
+    }
+  }
 }
 
 /* =========================================================
@@ -730,6 +973,27 @@ async function addItemNote(index) {
   updateOrderUI();
 }
 
+function removeItemNote(itemIndex, noteIndex) {
+  if (blockTuxPosCashierMutation('remove notes from order items')) {
+    return;
+  }
+
+  if (!requireStaffLogin()) return;
+
+  const item = currentOrder[itemIndex];
+
+  if (!item || !Array.isArray(item.notes)) return;
+  if (noteIndex < 0 || noteIndex >= item.notes.length) return;
+
+  item.notes.splice(noteIndex, 1);
+
+  if (item.notes.length === 0) {
+    delete item.notes;
+  }
+
+  updateOrderUI();
+}
+
 function changeQty(index, delta) {
   if (blockTuxPosCashierMutation('change order quantities')) {
     return;
@@ -808,9 +1072,16 @@ function updateOrderUI() {
     total += itemTotal;
 
     const itemNotes = Array.isArray(item.notes)
-      ? item.notes.filter(function (note) {
-          return String(note).trim() !== '';
-        })
+      ? item.notes
+          .map(function (note, noteIndex) {
+            return {
+              text: String(note).trim(),
+              index: noteIndex
+            };
+          })
+          .filter(function (note) {
+            return note.text !== '';
+          })
       : [];
 
     html += `
@@ -824,8 +1095,21 @@ function updateOrderUI() {
           </div>
           ${itemNotes.length > 0
             ? `
-              <div style="margin-top:3px;color:#f1c40f;font-size:10px;font-weight:600;overflow-wrap:anywhere;">
-                (${itemNotes.map(escapeHtmlPw).join(', ')})
+                <div style="display:flex;flex-direction:column;gap:2px;margin-top:3px;color:#f1c40f;font-size:10px;font-weight:600;overflow-wrap:anywhere;">
+                  ${itemNotes.map(function (note) {
+                    return `
+                      <div style="display:flex;align-items:flex-start;gap:4px;">
+                        <span style="flex:1;">${escapeHtmlPw(note.text)}</span>
+                        <button
+                          type="button"
+                          title="Delete note"
+                          aria-label="Delete note: ${escapeHtmlPw(note.text)}"
+                          onclick="removeItemNote(${index}, ${note.index})"
+                          style="padding:0 3px;border:0;background:transparent;color:#e74c3c;font-size:12px;line-height:1;cursor:pointer;"
+                        >🗑️</button>
+                      </div>
+                    `;
+                  }).join('')}
               </div>
             `
             : ''}

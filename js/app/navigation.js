@@ -329,6 +329,10 @@ async function switchView(viewName, btnElement) {
     populateRecipeItemSelect();
     renderCategoryColorsSettings();
 
+    if (typeof initializeMenuItemTextSettings === 'function') {
+      await initializeMenuItemTextSettings();
+    }
+
     if (typeof initializePrintSettingsUI === 'function') {
       initializePrintSettingsUI();
     }

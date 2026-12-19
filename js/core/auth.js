@@ -1629,6 +1629,8 @@ async function staffLogin(password) {
         document.getElementById('navCashier')
       );
 
+      showToast('Admin logged in successfully', 'success');
+
     } catch (error) {
       console.error('Admin login failed:', error);
 
@@ -1817,6 +1819,8 @@ async function staffLogin(password) {
         'cashier',
         document.getElementById('navCashier')
       );
+
+      showToast('Worker logged in successfully', 'success');
 
     } catch (error) {
       console.error('Worker login failed:', error);
@@ -2018,6 +2022,8 @@ async function staffLogin(password) {
       'cashier',
       document.getElementById('navCashier')
     );
+
+    showToast('TUX Admin logged in successfully', 'success');
 
   } catch (error) {
     console.error('TUX Admin login failed:', error);
@@ -2454,6 +2460,8 @@ async function staffLogout(password) {
 
     refreshLoginUI();
 
+    showToast('TUX Admin logged out successfully', 'success');
+
     return;
   }
 
@@ -2511,6 +2519,8 @@ async function staffLogout(password) {
       activeAdminId = null;
 
       refreshLoginUI();
+
+      showToast('Admin logged out successfully', 'success');
 
     } catch (error) {
 
@@ -2579,6 +2589,8 @@ async function staffLogout(password) {
       );
 
       refreshLoginUI();
+
+      showToast('Worker logged out successfully', 'success');
 
     } catch (error) {
 

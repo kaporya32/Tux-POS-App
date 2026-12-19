@@ -182,6 +182,19 @@ window.addEventListener(
 
     }
 
+    if (typeof renderHawalkReport === 'function') {
+      renderHawalkReport();
+    }
+
+  }
+);
+
+window.addEventListener(
+  'tux-hawalk-other-updated',
+  function () {
+    if (typeof renderHawalkReport === 'function') {
+      renderHawalkReport();
+    }
   }
 );
 

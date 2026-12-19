@@ -411,8 +411,7 @@ async function finalizeStartShift() {
 
     updateShiftUI();
 
-    // No success alert.
-    // The shift starts normally without an additional browser popup.
+    showToast('Shift has started', 'success');
 
   } catch (error) {
     console.error('TUX POS: Failed to start shift:', error);
@@ -1118,16 +1117,7 @@ async function finalizeEndShift() {
       updateShiftUI();
     }
 
-    alert(
-      `Shift ${snapshot.shiftNumber ?? ''} ended successfully.\n` +
-      `Business date: ${businessDate}\n` +
-      `Monthly finance period: ${monthKey}\n` +
-      `Monthly finance: ${financeResult.already_processed
-        ? 'already processed; no duplicate amounts added'
-        : 'updated successfully'
-      }\n` +
-      `Admin Reports: saved successfully`
-    );
+    showToast('Shift has ended', 'success');
 
   } catch (error) {
     console.error(

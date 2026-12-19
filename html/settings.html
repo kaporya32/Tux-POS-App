@@ -82,6 +82,41 @@
               margin:0;
               font-size:12px;
             ">
+            Edit Menu Item
+          </h3>
+          <div class="form-group">
+            <label for="editMenuItemSelect">Choose item:</label>
+            <select id="editMenuItemSelect" onchange="loadMenuItemForEdit()"></select>
+          </div>
+          <div class="form-group">
+            <label for="editMenuItemName">Item name:</label>
+            <input type="text" id="editMenuItemName">
+          </div>
+          <div class="form-group">
+            <label for="editMenuItemPrice">Price (LE):</label>
+            <input type="number" id="editMenuItemPrice" min="0" step="0.01">
+          </div>
+          <div class="form-group">
+            <label for="editMenuItemPosition">Position in category:</label>
+            <select id="editMenuItemPosition"></select>
+          </div>
+          <button class="btn-save" id="saveMenuItemEditBtn" onclick="saveMenuItemEdit()">
+            Save Changes
+          </button>
+        </div>
+        <div style="
+            border-top:1px solid #33334d;
+            margin-top:8px;
+            padding-top:8px;
+            display:flex;
+            flex-direction:column;
+            gap:6px;
+          ">
+          <h3 style="
+              color:#f1c40f;
+              margin:0;
+              font-size:12px;
+            ">
             Delete Menu Item
           </h3>
           <div class="form-group">
@@ -116,6 +151,7 @@
           <thead>
             <tr>
               <th>Item</th>
+              <th>Unit</th>
               <th>Opening</th>
               <th>Current</th>
               <th>Min Limit</th>
@@ -220,6 +256,63 @@
         </div>
       </div>
 
+
+      <div style="
+          grid-column:1 / -1;
+          background:#1c1c2b;
+          padding:10px;
+          border-radius:6px;
+          border:1px solid #2c2c42;
+          display:flex;
+          flex-direction:column;
+          gap:6px;
+        ">
+        <h3 style="
+            color:#f1c40f;
+            margin:0;
+            font-size:12px;
+          ">
+          Menu Item Text Size
+        </h3>
+        <div style="
+            font-size:10px;
+            color:#888;
+          ">
+          Set the font size for menu item names. Save it to share the setting with all computers.
+        </div>
+        <div class="form-group">
+          <label for="menuItemTextSize">
+            Font size:
+            <output id="menuItemTextSizeValue" for="menuItemTextSize" aria-live="polite">12 px</output>
+          </label>
+          <input
+            type="range"
+            id="menuItemTextSize"
+            min="8"
+            max="24"
+            step="1"
+            value="12"
+            oninput="previewMenuItemTextSize(this.value)"
+          >
+        </div>
+        <div
+          id="menuItemTextSizeStatus"
+          role="status"
+          aria-live="polite"
+          style="font-size:11px;color:#9ca3af;"
+        >
+          Loading shared menu text settings...
+        </div>
+        <button
+          class="btn-save"
+          id="saveMenuItemTextSizeBtn"
+          type="button"
+          onclick="saveMenuItemTextSettings()"
+          disabled
+        >
+          Save Menu Text Size
+        </button>
+      </div>
 
 <!-- =========================================================
      PRINT SETTINGS

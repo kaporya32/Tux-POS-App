@@ -127,13 +127,13 @@
 #cashier-view #isDeliveryOrderLabel {
   background: #f39c12;
   border: 1px solid #e67e22;
-  color: #fff;
+  color: var(--tux-red-dark);
 }
 
 #cashier-view #sendOrderWhatsAppLabel {
   background: #20b957;
   border: 1px solid #25d366;
-  color: #fff;
+  color: var(--tux-bg);
 }
 
 #cashier-view .action-row .btn-cancel,
@@ -743,16 +743,11 @@ html:fullscreen #cashier-view #sendOrderWhatsApp {
 
 .order-header h2 {
   margin: 0;
-
-  color: var(--tux-text);
-
+  color: var(--tux-green-dark);
   font-size: 13px;
-
   font-weight: 800;
-
   display: flex;
   align-items: center;
-
   gap: 5px;
 }
 
@@ -1012,11 +1007,11 @@ html:fullscreen #cashier-view #sendOrderWhatsApp {
 }
 
 .btn-cancel {
-  background: #3b4653;
+  background: var(--tux-red);
 }
 
 .btn-send {
-  background: var(--tux-red);
+  background: var(--tux-green);
 
   flex: 2;
 

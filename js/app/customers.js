@@ -712,13 +712,6 @@ async function refreshCustomerProfileData(customer) {
     document.getElementById('profileTotalSpent').textContent =
       formatCustomerMoney(totalSpent);
 
-    document.getElementById('profileAverageOrder').textContent =
-      formatCustomerMoney(
-        completedOrders.length
-          ? totalSpent / completedOrders.length
-          : 0
-      );
-
     renderCustomerOrderHistory(orders);
   } catch (error) {
     if (

@@ -9,40 +9,83 @@
    HAWALK REPORT HELPERS
    ========================================================= */
 
-function getHawalkShiftBoundary(dateValue, timeValue) {
+function getHawalkShiftBoundary(dateValue, timeValue, timestampValue) {
+  if (timestampValue) {
+    const timestamp = new Date(timestampValue);
+
+    return Number.isNaN(timestamp.getTime())
+      ? null
+      : timestamp;
+  }
+
   if (!dateValue || !timeValue || timeValue === '-') {
     return null;
   }
 
   const parsed = new Date(`${dateValue} ${timeValue}`);
 
-  return Number.isNaN(parsed.getTime())
-    ? null
-    : parsed;
+  if (!Number.isNaN(parsed.getTime())) {
+    return parsed;
+  }
+
+  const dateText = String(dateValue).trim();
+  const dateParts =
+    dateText.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/) ||
+    dateText.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+
+  const timeParts = String(timeValue)
+    .trim()
+    .match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(am|pm)?$/i);
+
+  if (!dateParts || !timeParts) {
+    return null;
+  }
+
+  const isIsoDate = dateText.includes('-') &&
+    dateParts[1].length === 4;
+  const year = Number(isIsoDate ? dateParts[1] : dateParts[3]);
+  const month = Number(dateParts[2]);
+  const day = Number(isIsoDate ? dateParts[3] : dateParts[1]);
+  const meridiem = String(timeParts[4] || '').toLowerCase();
+  let hour = Number(timeParts[1]);
+
+  if (meridiem === 'pm' && hour < 12) hour += 12;
+  if (meridiem === 'am' && hour === 12) hour = 0;
+
+  const result = new Date(
+    year,
+    month - 1,
+    day,
+    hour,
+    Number(timeParts[2]),
+    Number(timeParts[3] || 0)
+  );
+
+  return (
+    result.getFullYear() === year &&
+    result.getMonth() === month - 1 &&
+    result.getDate() === day
+  )
+    ? result
+    : null;
 }
 
-
-function getHawalkRequestsForShift(shift) {
-  const requests =
-    typeof getHawalkRequests === 'function'
-      ? getHawalkRequests()
-      : Array.isArray(hawalkRequests)
-        ? hawalkRequests
-        : [];
-
+function filterHawalkRequestsForShift(requests, shift) {
   if (!Array.isArray(requests) || !shift) {
     return [];
   }
 
   const start = getHawalkShiftBoundary(
     shift.startDate,
-    shift.startTime
+    shift.startTime,
+    shift.startTimestamp || shift.start_time
   );
 
   const end = getHawalkShiftBoundary(
     shift.endDate,
-    shift.endTime
-  );
+    shift.endTime,
+    shift.endTimestamp || shift.end_time || shift.closedAt
+  ) || (shift.active ? new Date() : null);
 
   if (!start || !end) {
     return [];
@@ -55,24 +98,47 @@ function getHawalkRequestsForShift(shift) {
 
     const createdAt = new Date(request.created_at);
 
-    if (Number.isNaN(createdAt.getTime())) {
-      return false;
-    }
-
     return (
+      !Number.isNaN(createdAt.getTime()) &&
       createdAt >= start &&
       createdAt <= end
     );
   });
 }
 
+function getHawalkRequestsForShift(shift) {
+  const requests =
+    typeof getHawalkRequests === 'function'
+      ? getHawalkRequests()
+      : Array.isArray(hawalkRequests)
+        ? hawalkRequests
+        : [];
 
-function buildHawalkHtml(requests) {
-  const list = Array.isArray(requests)
-    ? requests
+  return filterHawalkRequestsForShift(requests, shift);
+}
+
+function getHawalkOtherRequestsForShift(shift) {
+  const requests =
+    Array.isArray(window.hawalkOtherRequests)
+      ? window.hawalkOtherRequests
+      : [];
+
+  return filterHawalkRequestsForShift(requests, shift);
+}
+
+function buildHawalkHtml(stockRequests, otherRequests) {
+  const stockList = Array.isArray(stockRequests)
+    ? stockRequests.filter(function (request) {
+        return request && typeof request === 'object';
+      })
+    : [];
+  const otherList = Array.isArray(otherRequests)
+    ? otherRequests.filter(function (request) {
+        return request && typeof request === 'object';
+      })
     : [];
 
-  if (list.length === 0) {
+  if (stockList.length === 0 && otherList.length === 0) {
     return '<p>No Hawalk requests found for this shift.</p>';
   }
 
@@ -89,50 +155,177 @@ function buildHawalkHtml(requests) {
       .replace(/'/g, '&#39;');
   };
 
-  const rows = list.map(function (request) {
-    const date = request.created_at
-      ? new Date(request.created_at).toLocaleString()
+  const formatDate = function (value) {
+    if (!value) return '-';
+
+    const date = new Date(value);
+
+    return Number.isNaN(date.getTime())
+      ? '-'
+      : date.toLocaleString();
+  };
+
+  const formatQuantity = function (value) {
+    const quantity = Number(value);
+
+    return Number.isFinite(quantity)
+      ? quantity.toLocaleString('en-US', {
+          maximumFractionDigits: 4
+        })
       : '-';
+  };
 
-    const items = Array.isArray(request.items)
-      ? request.items.map(function (item) {
-        const name = escapeHtml(
-          item.itemName || item.name || 'Unknown item'
-        );
+  const getStatusColor = function (status) {
+    const normalized = String(status || '').toLowerCase();
 
-        const quantity = Number(item.quantity || 0);
+    if (normalized === 'accepted') return '#16803c';
+    if (normalized === 'declined') return '#c0392b';
+    return '#a36b00';
+  };
 
-        const unit = escapeHtml(item.unit || 'piece');
-
-        return `${name} × ${quantity} ${unit}`;
-      }).join('<br>')
-      : '-';
+  const buildRequestCard = function (request, requestType, detailsHtml) {
+    const status = String(request.status || 'Pending');
+    const requestId = request.id == null ? '-' : request.id;
+    const workerId = request.worker_id || request.workerId;
+    const workerName = request.worker_name || request.workerName || '-';
+    const reviewedBy =
+      request.reviewed_by ||
+      request.reviewer ||
+      request.reviewer_name ||
+      request.reviewedBy ||
+      request.approved_by ||
+      request.accepted_by ||
+      request.declined_by ||
+      '-';
+    const reviewedAt =
+      request.reviewed_at ||
+      request.reviewedAt ||
+      request.approved_at ||
+      request.accepted_at ||
+      request.declined_at;
 
     return `
-      <tr>
-        <td>${escapeHtml(date)}</td>
-        <td>${escapeHtml(request.worker_name || '-')}</td>
-        <td>${items || '-'}</td>
-        <td>${escapeHtml(request.status || '-')}</td>
-      </tr>
+      <article style="border:1px solid #aaa;border-radius:5px;padding:8px;margin:8px 0;page-break-inside:avoid;">
+        <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <strong>${escapeHtml(requestType)} #${escapeHtml(requestId)}</strong>
+          <strong style="color:${getStatusColor(status)};">${escapeHtml(status)}</strong>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px 10px;margin-top:6px;">
+          <div><strong>Worker:</strong> ${escapeHtml(workerName)}${workerId ? ` (${escapeHtml(workerId)})` : ''}</div>
+          <div><strong>Submitted:</strong> ${escapeHtml(formatDate(request.created_at))}</div>
+          <div><strong>Reviewed by:</strong> ${escapeHtml(reviewedBy)}</div>
+          <div><strong>Reviewed at:</strong> ${escapeHtml(formatDate(reviewedAt))}</div>
+        </div>
+        ${detailsHtml}
+      </article>
     `;
+  };
+
+  const stockCards = stockList.map(function (request) {
+    const items = Array.isArray(request.items)
+      ? request.items.filter(function (item) {
+          return item && typeof item === 'object';
+        })
+      : [];
+
+    const itemRows = items.map(function (item) {
+      const itemId = item.stockItemId || item.stock_item_id;
+
+      return `
+        <tr>
+          <td>${escapeHtml(item.itemName || item.item_name || item.name || 'Unknown item')}${itemId ? `<br><small>ID: ${escapeHtml(itemId)}</small>` : ''}</td>
+          <td>${formatQuantity(item.quantity)}</td>
+          <td>${escapeHtml(item.unit || 'piece')}</td>
+        </tr>
+      `;
+    }).join('');
+
+    const detailsHtml = `
+      <div style="margin-top:7px;">
+        <strong>Requested stock items</strong>
+        ${items.length
+          ? `
+            <table style="width:100%;border-collapse:collapse;margin-top:4px;">
+              <thead>
+                <tr>
+                  <th style="text-align:left;">Item</th>
+                  <th style="text-align:left;">Quantity</th>
+                  <th style="text-align:left;">Unit</th>
+                </tr>
+              </thead>
+              <tbody>${itemRows}</tbody>
+            </table>
+          `
+          : '<div>No item details were saved.</div>'
+        }
+      </div>
+    `;
+
+    return buildRequestCard(request, 'Stock Request', detailsHtml);
+  }).join('');
+
+  const otherCards = otherList.map(function (request) {
+    const details = [];
+    const type = request.request_type || request.requestType || 'Other Request';
+    const name = request.name || request.item_name;
+
+    if (name) {
+      details.push(`<div><strong>Item / Request:</strong> ${escapeHtml(name)}</div>`);
+    }
+
+    if (request.quantity !== null && request.quantity !== undefined) {
+      details.push(
+        `<div><strong>Quantity:</strong> ${formatQuantity(request.quantity)} ${escapeHtml(request.unit || '')}</div>`
+      );
+    }
+
+    if (request.cost !== null && request.cost !== undefined) {
+      details.push(
+        `<div><strong>Estimated cost:</strong> ${formatQuantity(request.cost)} EGP</div>`
+      );
+    }
+
+    if (request.reason || request.note || request.notes) {
+      details.push(
+        `<div style="white-space:pre-wrap;"><strong>Reason / Notes:</strong> ${escapeHtml(request.reason || request.note || request.notes)}</div>`
+      );
+    }
+
+    return buildRequestCard(
+      request,
+      type,
+      `<div style="display:grid;gap:4px;margin-top:7px;">${details.join('') || '<div>No additional details were saved.</div>'}</div>`
+    );
   }).join('');
 
   return `
-    <table>
-      <thead>
-        <tr>
-          <th>Date/Time</th>
-          <th>Worker</th>
-          <th>Requested Items</th>
-          <th>Status</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${rows}
-      </tbody>
-    </table>
+    ${stockList.length
+      ? `<h3>Stock Requests</h3>${stockCards}`
+      : ''
+    }
+    ${otherList.length
+      ? `<h3>Other Requests</h3>${otherCards}`
+      : ''
+    }
   `;
+}
+
+function renderHawalkReport() {
+  const container =
+    document.getElementById('hawalkReportContainer');
+
+  if (!container) return;
+
+  if (!currentShift || !currentShift.active) {
+    container.innerHTML =
+      '<div>No active shift.</div>';
+    return;
+  }
+
+  container.innerHTML = buildHawalkHtml(
+    getHawalkRequestsForShift(currentShift),
+    getHawalkOtherRequestsForShift(currentShift)
+  );
 }
 
 
@@ -329,6 +522,25 @@ function buildShiftSnapshot() {
 
   ensureMonthlyFinance();
 
+  const stockUsage =
+    typeof stockInventory !== 'undefined' &&
+    stockInventory &&
+    typeof stockInventory === 'object'
+      ? Object.keys(stockInventory).map(function (key) {
+          const item = stockInventory[key] || {};
+          const opening = Number(item.opening || 0);
+          const ending = Number(item.current || 0);
+
+          return {
+            name: String(item.name || key),
+            unit: String(item.unit || ''),
+            opening: opening,
+            ending: ending,
+            used: opening - ending
+          };
+        })
+      : [];
+
   /* =========================================================
      5. OVERALL DELIVERY
      ========================================================= */
@@ -404,6 +616,12 @@ function buildShiftSnapshot() {
       ? currentShift.startTime
       : '-',
 
+    startTimestamp: currentShift
+      ? currentShift.startTimestamp ||
+        currentShift.start_time ||
+        null
+      : null,
+
     endDate:
       new Date().toLocaleDateString('en-GB', {
         timeZone: 'Africa/Cairo'
@@ -416,6 +634,8 @@ function buildShiftSnapshot() {
         minute: '2-digit',
         hour12: true
       }),
+
+    endTimestamp: new Date().toISOString(),
 
     shiftNumber:
       currentShift
@@ -509,6 +729,11 @@ function buildShiftSnapshot() {
         JSON.stringify(snapshotExpenses)
       ),
 
+    stockUsage:
+      JSON.parse(
+        JSON.stringify(stockUsage)
+      ),
+
     gamiya:
       JSON.parse(
         JSON.stringify(
@@ -527,6 +752,9 @@ function buildShiftSnapshot() {
 
   snapshot.hawalkRequests =
     getHawalkRequestsForShift(snapshot);
+
+  snapshot.hawalkOtherRequests =
+    getHawalkOtherRequestsForShift(snapshot);
 
   return snapshot;
 
@@ -647,6 +875,10 @@ function printShiftReport(snapshot) {
     ? snapshot.expenses
     : [];
 
+  const stockUsage = Array.isArray(snapshot.stockUsage)
+    ? snapshot.stockUsage
+    : [];
+
 
   /* =========================================================
      HELPER FUNCTIONS
@@ -706,6 +938,30 @@ function printShiftReport(snapshot) {
     return Number(value || 0).toFixed(2);
 
   };
+
+  const formatQuantity = function (value) {
+
+    return Number(value || 0).toFixed(2);
+
+  };
+
+  const stockUsageRows = stockUsage.map(function (item) {
+    const opening = Number(item.opening || 0);
+    const ending = Number(item.ending || 0);
+    const used = Number.isFinite(Number(item.used))
+      ? Number(item.used)
+      : opening - ending;
+
+    return `
+      <tr>
+        <td>${escapeHtml(item.name || 'Stock item')}</td>
+        <td>${escapeHtml(item.unit || '-')}</td>
+        <td>${formatQuantity(opening)}</td>
+        <td>${formatQuantity(ending)}</td>
+        <td>${formatQuantity(used)}</td>
+      </tr>
+    `;
+  }).join('');
 
 
   /* =========================================================
@@ -1167,6 +1423,12 @@ function printShiftReport(snapshot) {
         : []
     );
 
+  const hawalkOtherRequests = Array.isArray(
+    snapshot.hawalkOtherRequests
+  )
+    ? snapshot.hawalkOtherRequests
+    : getHawalkOtherRequestsForShift(snapshot);
+
 
   /* =========================================================
      SHIFT DISPLAY
@@ -1465,6 +1727,39 @@ function printShiftReport(snapshot) {
 
 
       <!-- ===================================================
+           STOCK USAGE
+           =================================================== -->
+
+      <h2>Stock Usage</h2>
+
+      <p class="section-note">
+        Used is calculated as opening balance minus ending balance.
+        A negative value means the stock balance increased during the shift.
+      </p>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Stock Item</th>
+            <th>Unit</th>
+            <th>Opening Balance</th>
+            <th>Ending Balance</th>
+            <th>Used (Opening - Ending)</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${stockUsageRows || `
+            <tr>
+              <td colspan="5">
+                No stock usage snapshot is available for this shift.
+              </td>
+            </tr>
+          `}
+        </tbody>
+      </table>
+
+
+      <!-- ===================================================
            ADMIN REPORTS
            =================================================== -->
 
@@ -1594,17 +1889,15 @@ function printShiftReport(snapshot) {
       <h2>Hawalk Requests</h2>
 
       <p class="section-note">
-        Requests shown here were created between the shift
-        start and end times. Stock is deducted only when an
-        authorized reviewer accepts a request.
+        Includes stock and other requests created during this shift,
+        with requester, requested details, review status, and reviewer information.
+        Stock is deducted only when an authorized reviewer accepts a stock request.
       </p>
 
       ${typeof buildHawalkHtml === 'function'
-
-      ? buildHawalkHtml(hawalkRequests)
-
-      : '<p>Hawalk report is unavailable.</p>'
-    }
+        ? buildHawalkHtml(hawalkRequests, hawalkOtherRequests)
+        : '<p>Hawalk report is unavailable.</p>'
+      }
 
 
       <!-- ===================================================
@@ -1689,6 +1982,10 @@ async function printCurrentShiftReport() {
 
   if (typeof loadHawalkRequestsFromSupabase === 'function') {
     await loadHawalkRequestsFromSupabase();
+  }
+
+  if (typeof loadHawalkOtherRequestsFromSupabase === 'function') {
+    await loadHawalkOtherRequestsFromSupabase();
   }
 
   const snapshot = buildShiftSnapshot();

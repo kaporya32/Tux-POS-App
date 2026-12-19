@@ -9,7 +9,7 @@
    TUX POS
    - Preserves current financial calculations
    - Preserves Admin Reports
-   - Preserves Gard and Gam3ya reports
+   - Displays stock usage, Hawalk, and Gam3ya reports
    - Displays orders from the active shift only
    - Overall Delivery includes CLOSED shifts only
    ========================================================= */
@@ -619,7 +619,8 @@ function renderSalesReport() {
 
     renderAdminReports();
 
-    renderGardReport();
+    renderStockUsageReport();
+    renderHawalkReport();
 
 
     /* =====================================================

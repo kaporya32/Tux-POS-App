@@ -387,9 +387,17 @@ function renderStockSettings() {
 
       '<td>' +
       escapeHtmlPw(item.name) +
-      ' <span style="color:#777;">(' +
-      escapeHtmlPw(item.unit) +
-      ')</span>' +
+      '</td>' +
+
+      '<td>' +
+
+      '<input ' +
+      'type="text" ' +
+      'id="unit_' + key + '" ' +
+      'value="' + escapeHtmlPw(item.unit) + '" ' +
+      dis +
+      ' style="' + inputStyle + '">' +
+
       '</td>' +
 
       '<td>' +
@@ -507,6 +515,18 @@ async function updateStockSettings(
       'min_' + key
     );
 
+  const unitInput =
+    document.getElementById(
+      'unit_' + key
+    );
+
+  if (!opInput || !curInput || !minInput || !unitInput) {
+    alert('Stock settings could not be found.');
+    return;
+  }
+
+  const newUnit = unitInput.value.trim();
+
   const newOp =
     parseFloat(
       opInput.value
@@ -523,13 +543,14 @@ async function updateStockSettings(
     );
 
   if (
+    !newUnit ||
     isNaN(newOp) ||
     isNaN(newCur) ||
     isNaN(newMin)
   ) {
 
     alert(
-      'Please enter valid stock quantities.'
+      'Please enter a unit and valid stock quantities.'
     );
 
     return;
@@ -541,7 +562,8 @@ async function updateStockSettings(
       key,
       newOp,
       newCur,
-      newMin
+      newMin,
+      newUnit
     );
 
   if (!updated) return;

@@ -128,6 +128,7 @@ async function initializeApp() {
       );
 
       await loadHawalkRequestsFromSupabase();
+      await loadHawalkOtherRequestsFromSupabase();
 
       console.log(
         'TUX POS — Hawalk requests loaded:',

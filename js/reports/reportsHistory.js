@@ -677,13 +677,23 @@ function showShiftHistory(shiftId) {
       )
     : '<div>No Gam3ya meals recorded.</div>';
 
-  const gardHtml = typeof buildGardHtml === 'function'
-    ? buildGardHtml(
-        shift.startCount,
-        shift.endCount,
-        expenses
+  const stockUsageHtml = typeof buildStockUsageHtml === 'function'
+    ? buildStockUsageHtml(
+        shift.stockUsage,
+        'No stock usage snapshot was saved for this shift.'
       )
-    : '<div>No manual stock count recorded for this shift.</div>';
+    : '<div>Stock usage report is unavailable.</div>';
+
+  const hawalkHtml = typeof buildHawalkHtml === 'function'
+    ? buildHawalkHtml(
+        Array.isArray(shift.hawalkRequests)
+          ? shift.hawalkRequests
+          : getHawalkRequestsForShift(shift),
+        Array.isArray(shift.hawalkOtherRequests)
+          ? shift.hawalkOtherRequests
+          : getHawalkOtherRequestsForShift(shift)
+      )
+    : '<div>Hawalk report is unavailable.</div>';
 
   container.innerHTML = `
     <div class="shift-history-card">
@@ -730,7 +740,19 @@ function showShiftHistory(shiftId) {
 
         </div>
 
-        ${gardHtml}
+        <div style="margin-top:8px;">
+          <div style="font-size:11px;font-weight:bold;margin-bottom:3px;">
+            Stock Usage
+          </div>
+          ${stockUsageHtml}
+        </div>
+
+        <div style="margin-top:8px;">
+          <div style="font-size:11px;font-weight:bold;margin-bottom:3px;">
+            Hawalk Requests
+          </div>
+          ${hawalkHtml}
+        </div>
 
       </div>
 

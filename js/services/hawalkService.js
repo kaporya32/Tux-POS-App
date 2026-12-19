@@ -782,6 +782,28 @@ function startHawalkRealtime() {
                         );
                     }
                 )
+                .on(
+                    'postgres_changes',
+                    {
+                        event: '*',
+                        schema: 'public',
+                        table: 'hawalk_other_requests'
+                    },
+                    async function (payload) {
+                        console.log(
+                            'TUX POS — Hawalk other-request realtime update:',
+                            payload
+                        );
+
+                        await loadHawalkOtherRequestsFromSupabase();
+
+                        window.dispatchEvent(
+                            new CustomEvent(
+                                'tux-hawalk-other-updated'
+                            )
+                        );
+                    }
+                )
                 .subscribe(function (status) {
                     console.log(
                         'TUX POS — Hawalk realtime status:',

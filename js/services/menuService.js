@@ -227,6 +227,64 @@ async function addMenuItemToSupabase(
   return newItem;
 }
 
+/* =========================================================
+   UPDATE MENU ITEM
+   ========================================================= */
+
+async function updateMenuItemInSupabase(
+  itemId,
+  name,
+  price
+) {
+  if (blockTuxPosMenuMutation('edit menu items')) {
+    return null;
+  }
+
+  const safeName = String(name || '').trim();
+  const priceValue = String(price ?? '').trim();
+  const safePrice = Number(priceValue);
+
+  if (!itemId) {
+    throw new Error('Cannot update menu item: item ID is missing.');
+  }
+
+  if (
+    !safeName ||
+    !priceValue ||
+    !Number.isFinite(safePrice) ||
+    safePrice < 0
+  ) {
+    throw new Error('Enter a valid menu item name and price.');
+  }
+
+  const { data, error } = await supabaseClient
+    .from('menu_items')
+    .update({
+      name: safeName,
+      price: safePrice
+    })
+    .eq('id', itemId)
+    .select('*')
+    .maybeSingle();
+
+  if (error) {
+    console.error(
+      'TUX POS — Failed to update menu item:',
+      error
+    );
+
+    throw error;
+  }
+
+  if (!data) {
+    throw new Error(
+      'No menu item was updated. It may no longer exist or database permissions may prevent the update.'
+    );
+  }
+
+  return data;
+}
+
 
 /* =========================================================
    ADD EXTRA
@@ -730,6 +788,7 @@ window.loadMenuFromSupabase = loadMenuFromSupabase;
 window.loadExtrasFromSupabase = loadExtrasFromSupabase;
 
 window.addMenuItemToSupabase = addMenuItemToSupabase;
+window.updateMenuItemInSupabase = updateMenuItemInSupabase;
 window.addExtraToSupabase = addExtraToSupabase;
 
 window.deleteMenuItemFromSupabase = deleteMenuItemFromSupabase;

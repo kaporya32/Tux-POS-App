@@ -628,10 +628,14 @@
 
     line-height: 1;
   }
+}
 
-  #cashier-view .extras-panel .item-card {
-    min-height: 44px;
-  }
+#cashier-view .item-card .item-name {
+  font-size: var(--menu-item-name-font-size, clamp(11px, 0.9vw, 14px)) !important;
+}
+
+#cashier-view .extras-panel .item-card {
+  min-height: 44px;
 }
 
 

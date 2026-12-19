@@ -428,11 +428,69 @@ function buildGardHtml(
    RENDER GARD
    ========================================================= */
 
-function renderGardReport() {
+function escapeStockUsageHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function buildStockUsageHtml(stockUsage, emptyMessage) {
+  if (!Array.isArray(stockUsage) || stockUsage.length === 0) {
+    return `
+      <div style="color:#888;font-size:10px;padding:4px;">
+        ${escapeStockUsageHtml(
+          emptyMessage || 'No stock usage snapshot available.'
+        )}
+      </div>
+    `;
+  }
+
+  const rows = stockUsage.map(function (item) {
+    const opening = Number(item.opening || 0);
+    const ending = Number(item.ending || 0);
+    const storedUsed = Number(item.used);
+    const used = Number.isFinite(storedUsed)
+      ? storedUsed
+      : opening - ending;
+
+    return `
+      <tr>
+        <td>${escapeStockUsageHtml(item.name || 'Stock item')}</td>
+        <td>${escapeStockUsageHtml(item.unit || '-')}</td>
+        <td>${opening.toFixed(2)}</td>
+        <td>${ending.toFixed(2)}</td>
+        <td>${used.toFixed(2)}</td>
+      </tr>
+    `;
+  }).join('');
+
+  return `
+    <div style="font-size:10px;color:#888;margin:4px 0;">
+      Used = Opening balance - Current balance. Negative values mean the stock increased.
+    </div>
+    <table style="width:100%;border-collapse:collapse;font-size:10px;">
+      <thead>
+        <tr>
+          <th style="text-align:left;padding:4px;">Stock Item</th>
+          <th style="text-align:left;padding:4px;">Unit</th>
+          <th style="text-align:left;padding:4px;">Opening</th>
+          <th style="text-align:left;padding:4px;">Current / Ending</th>
+          <th style="text-align:left;padding:4px;">Used</th>
+        </tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>
+  `;
+}
+
+function renderStockUsageReport() {
 
   const el =
     document.getElementById(
-      'gardReportContainer'
+      'stockUsageReportContainer'
     );
 
   if (!el) {
@@ -451,33 +509,23 @@ function renderGardReport() {
 
   }
 
-  let gardExpenses =
-    [];
+  const stockUsage = Object.keys(stockInventory || {}).map(function (key) {
+    const item = stockInventory[key] || {};
+    const opening = Number(item.opening || 0);
+    const ending = Number(item.current || 0);
 
-  if (
-    typeof getReportExpensesForCurrentShift ===
-    'function'
-  ) {
+    return {
+      name: item.name || key,
+      unit: item.unit || '',
+      opening: opening,
+      ending: ending,
+      used: opening - ending
+    };
+  });
 
-    gardExpenses =
-      getReportExpensesForCurrentShift();
-
-  }
-
-  if (
-    gardExpenses.length === 0
-  ) {
-
-    gardExpenses =
-      expensesList;
-
-  }
-
-  el.innerHTML =
-    buildGardHtml(
-      currentShift.startCount,
-      currentShift.endCount,
-      gardExpenses
-    );
+  el.innerHTML = buildStockUsageHtml(
+    stockUsage,
+    'No stock items available for this shift.'
+  );
 
 }
