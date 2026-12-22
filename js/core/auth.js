@@ -771,6 +771,17 @@ let tuxOnlinePresenceRefreshTimer = null;
 
 let tuxOnlinePresenceCache = [];
 
+let tuxOnlinePresenceAccounts = new Set();
+
+function isTuxAccountOnline(role, accountId) {
+  const key =
+    String(role || '').toLowerCase() +
+    ':' +
+    String(accountId || '');
+
+  return tuxOnlinePresenceAccounts.has(key);
+}
+
 
 /* =========================================================
    GET LOCAL PRESENCE TOKENS
@@ -960,16 +971,6 @@ async function registerTuxOnlinePresence({
     throw new Error(
       'Could not save the online session in this browser.'
     );
-  }
-
-  /*
-   * Synchronize Realtime Presence.
-   */
-  if (
-    window.tuxOnlinePresenceRealtimeChannel &&
-    typeof syncTuxOnlinePresenceTracking === 'function'
-  ) {
-    await syncTuxOnlinePresenceTracking();
   }
 
   /*
@@ -1313,6 +1314,8 @@ function startTuxOnlinePresenceWatcher() {
         });
       });
     });
+
+    tuxOnlinePresenceAccounts = new Set(accounts.keys());
 
     const roleOrder = {
       tuxadmin: 0,
@@ -1746,20 +1749,24 @@ async function staffLogin(password) {
       acquiredSession = true;
 
       if (typeof createAttendanceSession === 'function') {
-        const result = await createAttendanceSession(
+        const attendanceResult = await createAttendanceSession(
           worker.id,
           {
             allowWorkerLogin: true
           }
         );
 
-        if (result === false || !result) {
+        if (
+          !attendanceResult ||
+          !attendanceResult.attendance
+        ) {
           throw new Error(
             'Attendance session creation failed.'
           );
         }
 
-        attendanceStarted = true;
+        attendanceStarted =
+          attendanceResult.created === true;
       } else {
         throw new Error(
           'Attendance service is unavailable.'
@@ -1995,7 +2002,7 @@ async function staffLogin(password) {
 
     tuxAdminPresenceRegistered = true;
 
-    // Set the actual login state before synchronizing Presence.
+    // Set the actual login state before starting Presence tracking.
     tuxAdminActive = true;
     tuxAdminActivated = true;
 
@@ -2003,10 +2010,6 @@ async function staffLogin(password) {
 
     if (typeof startTuxOnlinePresenceWatcher === 'function') {
       startTuxOnlinePresenceWatcher();
-    }
-
-    if (typeof syncTuxOnlinePresenceTracking === 'function') {
-      await syncTuxOnlinePresenceTracking();
     }
 
     closeStaffLogin();

@@ -1317,62 +1317,71 @@ if (
 }
 
 
+const {
+  data: activeSessions,
+  error: activeSessionsError
+} = await supabaseClient
+  .from('attendance')
+  .select('*')
+  .eq('worker_id', workerId)
+  .eq('status', 'working')
+  .is('check_out', null)
+  .order('check_in', { ascending: false })
+  .limit(1);
 
+if (activeSessionsError) {
+  console.error(
+    'Failed to check for an active attendance session:',
+    activeSessionsError
+  );
+  throw activeSessionsError;
+}
+
+let data = Array.isArray(activeSessions)
+  ? activeSessions[0]
+  : null;
+let created = false;
+
+if (!data) {
   /* =======================================================
      PREPARE CHECK-IN DATA
      ======================================================= */
 
-  const now =
-    new Date();
+  const now = new Date();
 
 
   /* =======================================================
      CREATE ATTENDANCE SESSION IN SUPABASE
      ======================================================= */
 
-  const {
-    data,
-    error
-  } = await supabaseClient
+  const result = await supabaseClient
     .from('attendance')
     .insert({
-
-      worker_id:
-        workerId,
-
-      date:
-        getTodayKey(),
-
-      check_in:
-        now.toISOString(),
-
-      status:
-        'working'
-
+      worker_id: workerId,
+      date: getTodayKey(),
+      check_in: now.toISOString(),
+      status: 'working'
     })
     .select()
     .single();
 
-
-  if (error) {
-
+  if (result.error) {
     console.error(
       'Failed to create attendance session:',
-      error
+      result.error
     );
-
-    throw error;
-
+    throw result.error;
   }
 
-
-  if (!data) {
-
+  if (!result.data) {
     throw new Error(
       'Supabase did not return the created attendance session.'
     );
-
   }
+
+  data = result.data;
+  created = true;
+}
 
 
   /* =======================================================
@@ -1394,46 +1403,27 @@ if (
     }
 
 
-    const alreadyExists =
-      worker.attendance.some(
-        function (record) {
+    const existingRecord = worker.attendance.find(
+      function (record) {
+        return String(record.id) === String(data.id);
+      }
+    );
 
-          return (
-            String(record.id) ===
-            String(data.id)
-          );
-
-        }
-      );
-
-
-    if (!alreadyExists) {
-
+    if (existingRecord) {
+      existingRecord.checkIn = data.check_in;
+      existingRecord.checkOut = data.check_out || '';
+      existingRecord.hours = Number(data.hours || 0);
+      existingRecord.status = data.status;
+    } else {
       worker.attendance.unshift({
-
-        id:
-          data.id,
-
-        sessionId:
-          data.id,
-
-        date:
-          data.date,
-
-        checkIn:
-          data.check_in,
-
-        checkOut:
-          '',
-
-        hours:
-          0,
-
-        status:
-          'working'
-
+        id: data.id,
+        sessionId: data.id,
+        date: data.date,
+        checkIn: data.check_in,
+        checkOut: data.check_out || '',
+        hours: Number(data.hours || 0),
+        status: data.status
       });
-
     }
 
   }
@@ -1478,12 +1468,19 @@ if (
      ======================================================= */
 
   console.log(
-    'TUX POS — Attendance session created:',
-    data
+    'TUX POS — Attendance session ready:',
+    {
+      workerId: workerId,
+      attendanceId: data.id,
+      created: created
+    }
   );
 
 
-  return data;
+  return {
+    attendance: data,
+    created: created
+  };
 
 }
 
