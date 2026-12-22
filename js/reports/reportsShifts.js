@@ -397,10 +397,6 @@ async function finalizeStartShift() {
     currentOrder = [];
     kitchenOrders = [];
     completedSales = [];
-    orderCounter = 1;
-
-    localStorage.setItem('tuxOrderCounter', '1');
-
     updateOrderUI();
     renderKitchenBoard();
     renderExpensesTable();
@@ -1070,8 +1066,6 @@ async function finalizeEndShift() {
     if (Array.isArray(completedSales)) {
       completedSales = [];
     }
-
-    orderCounter = 1;
 
     /* =========================================================
        17. PRESERVE LOGIN SESSION

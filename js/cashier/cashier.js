@@ -1762,8 +1762,6 @@ async function sendOrderOnce() {
         customerPhone: customerPhone,
         customerAddress: isDeliveryOrder ? customerAddress : '',
 
-        orderNum: orderCounter++,
-
         time: new Date().toLocaleTimeString([], {
             hour: '2-digit',
             minute: '2-digit'
@@ -1801,8 +1799,6 @@ async function sendOrderOnce() {
             error
         );
 
-        orderCounter--;
-
         if (whatsappWindow && !whatsappWindow.closed) {
             whatsappWindow.close();
         }
@@ -1817,8 +1813,6 @@ async function sendOrderOnce() {
 
     if (!savedOrder) {
 
-        orderCounter--;
-
         if (whatsappWindow && !whatsappWindow.closed) {
             whatsappWindow.close();
         }
@@ -1832,6 +1826,7 @@ async function sendOrderOnce() {
        ===================================================== */
 
     orderData.supabaseId = savedOrder.id;
+    orderData.orderNum = Number(savedOrder.order_number);
 
     let whatsappOpened = false;
 

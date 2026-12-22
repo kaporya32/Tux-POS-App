@@ -382,8 +382,6 @@ async function saveOrderToSupabase(orderData) {
 
         const orderPayload = {
 
-            order_number: orderData.orderNum,
-
             shift_id: currentShift.supabaseId,
 
             staff_id: orderData.staffId || null,

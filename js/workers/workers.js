@@ -1095,7 +1095,7 @@ function renderWorkersSummary() {
 
 /* =========================================================
    TODAY'S WORKERS
-   Attendance status only — no Online / Offline indicator
+   Attendance status combined with live online presence
    ========================================================= */
 
 function renderTodayWorkers() {
@@ -1147,9 +1147,18 @@ function renderTodayWorkers() {
       );
     });
 
-    const attendanceStatus = hasActiveSession
-      ? '<span class="worker-status-working">Working</span>'
-      : '<span class="worker-status-absent">Absent</span>';
+    const isOnline =
+      typeof isTuxAccountOnline === 'function' &&
+      isTuxAccountOnline('worker', worker.id);
+
+    let attendanceStatus =
+      '<span class="worker-status-absent">Absent</span>';
+
+    if (hasActiveSession) {
+      attendanceStatus = isOnline
+        ? '<span class="worker-status-working">Working</span>'
+        : '<span class="worker-status-offline">Offline</span>';
+    }
 
     const times =
       'Sessions: ' + todaySessions.length +
@@ -1228,12 +1237,17 @@ function renderTodayAdmins() {
       );
     });
 
+    const isOnline =
+      typeof isTuxAccountOnline === 'function' &&
+      isTuxAccountOnline('admin', admin.id);
+
     let status =
       '<span class="worker-status-absent">Absent</span>';
 
     if (hasActiveSession) {
-      status =
-        '<span class="worker-status-working">Working</span>';
+      status = isOnline
+        ? '<span class="worker-status-working">Working</span>'
+        : '<span class="worker-status-offline">Offline</span>';
     }
 
     // Calculate today's hours using the existing helper.
