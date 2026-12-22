@@ -590,6 +590,14 @@
   font-size: 11px;
 }
 
+.worker-status-legend {
+  margin: -2px 0 8px;
+
+  color: var(--tux-muted-dark);
+
+  font-size: 9px;
+}
+
 .attendance-row {
   display: flex;
 
@@ -621,7 +629,8 @@
   font-weight: 800;
 }
 
-.worker-status-absent {
+.worker-status-absent,
+.worker-status-offline {
   color: var(--tux-red);
 
   font-weight: 800;

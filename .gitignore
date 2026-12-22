@@ -1,1 +1,28 @@
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Supabase local configuration
+supabase/.temp/
+
+# Database backups
+production-schema.sql
+development-schema.sql
+
+# Google Apps Script configuration
 .clasp.json
+
+# Dependencies
+node_modules/
+
+# Logs
+*.log
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+# Editor settings
+.vscode/
+.idea/

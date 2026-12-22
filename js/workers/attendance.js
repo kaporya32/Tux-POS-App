@@ -178,14 +178,23 @@ function renderAttendanceHistorySection(person, title) {
         ${attendance.map(record => {
           const isCompleted = Boolean(record.checkOut);
           const hours = getAttendanceRecordHours(record);
+          const canCheckOnlineStatus =
+            Boolean(person.id && person.role) &&
+            typeof isTuxAccountOnline === 'function';
+          const isOnline = canCheckOnlineStatus &&
+            isTuxAccountOnline(person.role, person.id);
 
           const statusText = isCompleted
             ? 'Completed'
-            : 'Working';
+            : canCheckOnlineStatus && !isOnline
+              ? 'Offline'
+              : 'Working';
 
           const statusColor = isCompleted
             ? '#2ecc71'
-            : '#f1c40f';
+            : canCheckOnlineStatus && !isOnline
+              ? '#e74c3c'
+              : '#f1c40f';
 
           return `
             <div style="
@@ -264,6 +273,7 @@ function renderSelectedWorker() {
       html += renderAttendanceHistorySection(
         {
           id: admin.id,
+          role: 'admin',
           name: admin.name || 'Admin',
           attendance: Array.isArray(admin.attendance)
             ? admin.attendance
@@ -279,6 +289,7 @@ function renderSelectedWorker() {
     // Preserve compatibility with the older adminAccount object.
     html += renderAttendanceHistorySection(
       {
+        role: 'admin',
         name: adminAccount.name || 'Admin',
         attendance: Array.isArray(adminAccount.attendance)
           ? adminAccount.attendance
