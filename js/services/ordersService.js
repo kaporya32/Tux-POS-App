@@ -902,64 +902,81 @@ async function updateOrderStatusInSupabase(
 
 
 /* =========================================================
-   UPDATE ORDER DETAILS — TUX ADMIN ONLY
+   UPDATE ORDER DETAILS — ADMIN + TUX ADMIN
    ========================================================= */
 
-async function updateTuxAdminOrderInSupabase(
+async function updateKitchenOrderInSupabase(
   orderId,
   changes,
   expectedStatus
 ) {
-  if (
-    typeof isTuxAdmin !== 'function' ||
-    isTuxAdmin() !== true
-  ) {
-    throw new Error('Only TUX Admin can edit kitchen orders.');
+  const role =
+    typeof getActiveRole === 'function'
+      ? String(getActiveRole() || '').toLowerCase()
+      : '';
+
+  if (role !== 'admin' && role !== 'tuxadmin') {
+    throw new Error('Only Admin or TUX Admin can edit kitchen orders.');
   }
 
   if (!orderId || !changes || typeof changes !== 'object') {
     throw new Error('A valid order and order changes are required.');
   }
 
-  if (
-    typeof tuxAdminAuthClient === 'undefined' ||
-    !tuxAdminAuthClient
-  ) {
-    throw new Error('TUX Admin authentication is unavailable.');
-  }
+  let orderClient;
 
-  const { data: sessionData, error: sessionError } =
-    await tuxAdminAuthClient.auth.getSession();
+  if (role === 'tuxadmin') {
+    if (
+      typeof tuxAdminAuthClient === 'undefined' ||
+      !tuxAdminAuthClient
+    ) {
+      throw new Error('TUX Admin authentication is unavailable.');
+    }
 
-  if (sessionError) {
-    throw sessionError;
-  }
+    const { data: sessionData, error: sessionError } =
+      await tuxAdminAuthClient.auth.getSession();
 
-  const userId = sessionData?.session?.user?.id;
-  if (!userId) {
-    throw new Error(
-      'A valid authenticated TUX Admin session is required.'
-    );
-  }
+    if (sessionError) {
+      throw sessionError;
+    }
 
-  const { data: roleData, error: roleError } =
-    await tuxAdminAuthClient
-      .from('user_roles')
-      .select('role')
-      .eq('user_id', userId)
-      .maybeSingle();
+    const userId = sessionData?.session?.user?.id;
+    if (!userId) {
+      throw new Error(
+        'A valid authenticated TUX Admin session is required.'
+      );
+    }
 
-  if (roleError) {
-    throw roleError;
-  }
+    const { data: roleData, error: roleError } =
+      await tuxAdminAuthClient
+        .from('user_roles')
+        .select('role')
+        .eq('user_id', userId)
+        .maybeSingle();
 
-  if (
-    !roleData ||
-    String(roleData.role).toLowerCase() !== 'tuxadmin'
-  ) {
-    throw new Error(
-      'The authenticated Supabase user is not authorized as TUX Admin.'
-    );
+    if (roleError) {
+      throw roleError;
+    }
+
+    if (
+      !roleData ||
+      String(roleData.role).toLowerCase() !== 'tuxadmin'
+    ) {
+      throw new Error(
+        'The authenticated Supabase user is not authorized as TUX Admin.'
+      );
+    }
+
+    orderClient = tuxAdminAuthClient;
+  } else {
+    if (
+      typeof supabaseClient === 'undefined' ||
+      !supabaseClient
+    ) {
+      throw new Error('Admin order access is unavailable.');
+    }
+
+    orderClient = supabaseClient;
   }
 
   const allowedFields = [
@@ -997,7 +1014,7 @@ async function updateTuxAdminOrderInSupabase(
     throw new Error('No valid order changes were provided.');
   }
 
-  let updateQuery = tuxAdminAuthClient
+  let updateQuery = orderClient
     .from('orders')
     .update(payload)
     .eq('id', orderId);

@@ -13,11 +13,13 @@
 const kitchenOrderStatusUpdatesInProgress = new Set();
 const kitchenOrderEditsInProgress = new Set();
 
-function isKitchenTuxAdmin() {
-  return (
-    typeof isTuxAdmin === 'function' &&
-    isTuxAdmin() === true
-  );
+function canEditKitchenOrders() {
+  const role =
+    typeof getActiveRole === 'function'
+      ? String(getActiveRole() || '').toLowerCase()
+      : '';
+
+  return role === 'admin' || role === 'tuxadmin';
 }
 
 window.addEventListener(
@@ -627,7 +629,7 @@ function renderKitchenBoard() {
             Preview
           </button>
 
-          ${isKitchenTuxAdmin() ? `
+          ${canEditKitchenOrders() ? `
             <button
               class="oc-btn btn-edit"
               style="
@@ -717,8 +719,8 @@ function renderKitchenBoard() {
 }
 
 function openKitchenOrderEditor(index) {
-  if (!isKitchenTuxAdmin()) {
-    alert('Only TUX Admin can edit kitchen orders.');
+  if (!canEditKitchenOrders()) {
+    alert('Only Admin or TUX Admin can edit kitchen orders.');
     return;
   }
 
@@ -848,8 +850,8 @@ async function refreshKitchenOrderReports() {
 }
 
 async function saveKitchenOrderEdits(index) {
-  if (!isKitchenTuxAdmin()) {
-    alert('Only TUX Admin can edit kitchen orders.');
+  if (!canEditKitchenOrders()) {
+    alert('Only Admin or TUX Admin can edit kitchen orders.');
     return;
   }
 
@@ -902,7 +904,7 @@ async function saveKitchenOrderEdits(index) {
     }
 
     kitchenOrderEditsInProgress.add(editKey);
-    const updatedOrder = await updateTuxAdminOrderInSupabase(
+    const updatedOrder = await updateKitchenOrderInSupabase(
       order.supabaseId,
       {
         cash_paid: cashPaid,
@@ -967,8 +969,8 @@ async function saveKitchenOrderEdits(index) {
 }
 
 async function cancelKitchenOrderFromEditor(index) {
-  if (!isKitchenTuxAdmin()) {
-    alert('Only TUX Admin can cancel kitchen orders from this panel.');
+  if (!canEditKitchenOrders()) {
+    alert('Only Admin or TUX Admin can cancel kitchen orders from this panel.');
     return;
   }
 
@@ -1013,7 +1015,7 @@ async function cancelKitchenOrderFromEditor(index) {
       stockRestored = true;
     }
 
-    const updatedOrder = await updateTuxAdminOrderInSupabase(
+    const updatedOrder = await updateKitchenOrderInSupabase(
       order.supabaseId,
       { status: 'cancelled' },
       previousStatus
