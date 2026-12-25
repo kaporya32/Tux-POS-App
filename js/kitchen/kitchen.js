@@ -11,6 +11,16 @@
    ========================================================= */
 
 const kitchenOrderStatusUpdatesInProgress = new Set();
+const kitchenOrderEditsInProgress = new Set();
+
+function canEditKitchenOrders() {
+  const role =
+    typeof getActiveRole === 'function'
+      ? String(getActiveRole() || '').toLowerCase()
+      : '';
+
+  return role === 'admin' || role === 'tuxadmin';
+}
 
 window.addEventListener(
   'tux-orders-realtime-updated',
@@ -619,6 +629,19 @@ function renderKitchenBoard() {
             Preview
           </button>
 
+          ${canEditKitchenOrders() ? `
+            <button
+              class="oc-btn btn-edit"
+              style="
+                flex:0;
+                padding:2px 6px;
+                font-size:9px;
+              "
+              onclick="openKitchenOrderEditor(${index})">
+              Edit
+            </button>
+          ` : ''}
+
         </div>
 
         <div style="
@@ -695,7 +718,360 @@ function renderKitchenBoard() {
   container.innerHTML = html;
 }
 
+function openKitchenOrderEditor(index) {
+  if (!canEditKitchenOrders()) {
+    alert('Only Admin or TUX Admin can edit kitchen orders.');
+    return;
+  }
 
+  const order = kitchenOrders[index];
+  if (!order || !order.supabaseId) {
+    alert('This order is not connected to Supabase.');
+    return;
+  }
+  if (
+    kitchenOrderStatusUpdatesInProgress.has(String(order.supabaseId)) ||
+    kitchenOrderEditsInProgress.has(String(order.supabaseId))
+  ) {
+    alert('Wait for the current order update to finish before editing.');
+    return;
+  }
+
+  const existingPanel = document.getElementById('kitchenOrderEditPanel');
+  if (existingPanel) existingPanel.remove();
+
+  const panel = document.createElement('div');
+  panel.id = 'kitchenOrderEditPanel';
+  panel.style.cssText = `
+    position:fixed;
+    inset:0;
+    z-index:10050;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:16px;
+    background:rgba(0,0,0,.72);
+  `;
+
+  const orderNumber = Number(order.orderNum || order.orderNumber || 0);
+  const subtotal = Number(order.subtotal ?? order.sub_total ?? 0);
+  const orderStatus = String(order.status || '').toLowerCase();
+  const statusCanBeCancelled = ['preparing', 'done'].includes(orderStatus);
+  panel.innerHTML = `
+    <section
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="kitchenOrderEditTitle"
+      style="
+        width:min(460px,100%);
+        max-height:90vh;
+        overflow:auto;
+        padding:20px;
+        border:1px solid #4b4b62;
+        border-radius:10px;
+        background:#171722;
+        color:#fff;
+        box-shadow:0 16px 50px rgba(0,0,0,.5);
+      ">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+        <h2 id="kitchenOrderEditTitle" style="margin:0;">Edit Order #${escapeKitchenPrintText(orderNumber)}</h2>
+        <button type="button" data-close-edit aria-label="Close edit panel"
+          style="padding:5px 10px;border:0;border-radius:5px;cursor:pointer;">Close</button>
+      </div>
+      <p style="color:#bbb;font-size:13px;">
+        Food subtotal: ${subtotal.toFixed(2)} EGP. Payments must equal subtotal minus discount.
+      </p>
+      ${orderStatus === 'done' ? `
+        <p style="color:#f5c16c;font-size:13px;">
+          Cancelling a completed order will restore its stock deductions.
+        </p>
+      ` : ''}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+        ${[
+          ['cashPaid', 'Cash', order.cashPaid],
+          ['instaPaid', 'InstaPay', order.instaPaid],
+          ['visaPaid', 'Visa', order.visaPaid],
+          ['discount', 'Discount', order.discount],
+          ['deliveryFee', 'Delivery Fee', order.deliveryFee]
+        ].map(function (field) {
+          return `
+            <label style="display:flex;flex-direction:column;gap:5px;font-size:13px;">
+              ${field[1]}:
+              <input
+                name="${field[0]}"
+                type="number"
+                min="0"
+                step="0.01"
+                required
+                value="${escapeKitchenPrintText(Number(field[2] || 0).toFixed(2))}"
+                style="width:100%;padding:9px;border:1px solid #555;border-radius:5px;background:#242432;color:#fff;">
+            </label>
+          `;
+        }).join('')}
+      </div>
+      <div style="display:flex;justify-content:space-between;gap:10px;margin-top:20px;">
+        <button
+          type="button"
+          ${statusCanBeCancelled ? '' : 'disabled'}
+          onclick="cancelKitchenOrderFromEditor(${index})"
+          style="padding:10px 12px;border:0;border-radius:5px;background:#a93226;color:#fff;font-weight:bold;cursor:${statusCanBeCancelled ? 'pointer' : 'not-allowed'};opacity:${statusCanBeCancelled ? '1' : '.5'};">
+          ${orderStatus === 'done' ? 'Cancel & Restore Stock' : statusCanBeCancelled ? 'Mark as Cancelled' : 'Already Cancelled'}
+        </button>
+        <div style="display:flex;gap:8px;">
+          <button type="button" data-close-edit
+            style="padding:10px 12px;border:0;border-radius:5px;cursor:pointer;">Close</button>
+          <button type="button" onclick="saveKitchenOrderEdits(${index})"
+            style="padding:10px 14px;border:0;border-radius:5px;background:#2874a6;color:#fff;font-weight:bold;cursor:pointer;">Save Changes</button>
+        </div>
+      </div>
+    </section>
+  `;
+
+  document.body.appendChild(panel);
+  panel.addEventListener('click', function (event) {
+    if (
+      event.target === panel ||
+      event.target.closest('[data-close-edit]')
+    ) {
+      panel.remove();
+    }
+  });
+}
+
+async function refreshKitchenOrderReports() {
+  if (typeof refreshReportsFromSupabase === 'function') {
+    await refreshReportsFromSupabase();
+  } else if (typeof loadReportsFromSupabase === 'function') {
+    await loadReportsFromSupabase();
+    if (typeof renderSalesReport === 'function') {
+      renderSalesReport();
+    }
+  }
+}
+
+async function saveKitchenOrderEdits(index) {
+  if (!canEditKitchenOrders()) {
+    alert('Only Admin or TUX Admin can edit kitchen orders.');
+    return;
+  }
+
+  const order = kitchenOrders[index];
+  const panel = document.getElementById('kitchenOrderEditPanel');
+  if (!order || !order.supabaseId || !panel) return;
+
+  const editKey = String(order.supabaseId);
+  if (
+    kitchenOrderEditsInProgress.has(editKey) ||
+    kitchenOrderStatusUpdatesInProgress.has(editKey)
+  ) return;
+
+  try {
+    const getAmount = function (name, label) {
+      const input = panel.querySelector(`[name="${name}"]`);
+      if (
+        !input ||
+        input.value.trim() === '' ||
+        !input.checkValidity()
+      ) {
+        throw new Error(`${label} must be a valid non-negative amount.`);
+      }
+      const amount = Number(input.value);
+      if (!Number.isFinite(amount) || amount < 0) {
+        throw new Error(`${label} must be a non-negative number.`);
+      }
+      return amount;
+    };
+    const cashPaid = getAmount('cashPaid', 'Cash');
+    const instaPaid = getAmount('instaPaid', 'InstaPay');
+    const visaPaid = getAmount('visaPaid', 'Visa');
+    const discount = getAmount('discount', 'Discount');
+    const deliveryFee = getAmount('deliveryFee', 'Delivery Fee');
+    const subtotal = Number(order.subtotal ?? order.sub_total ?? 0);
+
+    if (!Number.isFinite(subtotal) || subtotal < 0) {
+      throw new Error('The order food subtotal is invalid.');
+    }
+    if (discount > subtotal) {
+      throw new Error('Discount cannot exceed the food subtotal.');
+    }
+
+    const requiredPayment = subtotal - discount;
+    const enteredPayment = cashPaid + instaPaid + visaPaid;
+    if (Math.abs(requiredPayment - enteredPayment) > 0.01) {
+      throw new Error(
+        `Payments must equal the food subtotal minus discount (${requiredPayment.toFixed(2)} EGP).`
+      );
+    }
+
+    kitchenOrderEditsInProgress.add(editKey);
+    const updatedOrder = await updateKitchenOrderInSupabase(
+      order.supabaseId,
+      {
+        cash_paid: cashPaid,
+        insta_paid: instaPaid,
+        visa_paid: visaPaid,
+        discount: discount,
+        delivery_fee: deliveryFee,
+        total: subtotal - discount + deliveryFee
+      }
+    );
+
+    order.cashPaid = Number(updatedOrder.cash_paid);
+    order.instaPaid = Number(updatedOrder.insta_paid);
+    order.visaPaid = Number(updatedOrder.visa_paid);
+    order.discount = Number(updatedOrder.discount);
+    order.deliveryFee = Number(updatedOrder.delivery_fee);
+    order.total = Number(updatedOrder.total);
+
+    if (Array.isArray(completedSales)) {
+      completedSales.forEach(function (sale) {
+        if (
+          String(sale.supabaseId || sale.id || '') === editKey ||
+          sale.orderNum === order.orderNum
+        ) {
+          Object.assign(sale, {
+            cashPaid: order.cashPaid,
+            instaPaid: order.instaPaid,
+            visaPaid: order.visaPaid,
+            discount: order.discount,
+            deliveryFee: order.deliveryFee,
+            total: order.total
+          });
+        }
+      });
+    }
+
+    panel.remove();
+    renderKitchenBoard();
+
+    try {
+      await refreshKitchenOrderReports();
+    } catch (refreshError) {
+      console.error(
+        'TUX POS — Order was saved, but reports could not be refreshed:',
+        refreshError
+      );
+      alert(
+        'Order changes were saved, but reports could not refresh. Reload the reports before printing.'
+      );
+      return;
+    }
+
+    if (typeof showToast === 'function') {
+      showToast('Order payment details updated.', 'success');
+    }
+  } catch (error) {
+    console.error('TUX POS — Could not edit kitchen order:', error);
+    alert(error.message || 'Could not save the order changes.');
+  } finally {
+    kitchenOrderEditsInProgress.delete(editKey);
+  }
+}
+
+async function cancelKitchenOrderFromEditor(index) {
+  if (!canEditKitchenOrders()) {
+    alert('Only Admin or TUX Admin can cancel kitchen orders from this panel.');
+    return;
+  }
+
+  const order = kitchenOrders[index];
+  if (!order || !order.supabaseId) {
+    alert('This order is not connected to Supabase.');
+    return;
+  }
+
+  const previousStatus = String(order.status || '').toLowerCase();
+  if (!['preparing', 'done'].includes(previousStatus)) {
+    alert('This order is already cancelled.');
+    return;
+  }
+
+  if (
+    !confirm(
+      previousStatus === 'done'
+        ? `Cancel completed order #${Number(order.orderNum || order.orderNumber || 0)} and restore its stock deductions?`
+        : `Mark order #${Number(order.orderNum || order.orderNumber || 0)} as cancelled?`
+    )
+  ) {
+    return;
+  }
+
+  const editKey = String(order.supabaseId);
+  if (
+    kitchenOrderEditsInProgress.has(editKey) ||
+    kitchenOrderStatusUpdatesInProgress.has(editKey)
+  ) return;
+  kitchenOrderEditsInProgress.add(editKey);
+
+  let stockRestored = false;
+  try {
+    if (previousStatus === 'done') {
+      if (typeof deductStockForOrder !== 'function') {
+        throw new Error('The stock service is not available.');
+      }
+
+      const restored = await deductStockForOrder(order, 'restore');
+      if (!restored) return;
+      stockRestored = true;
+    }
+
+    const updatedOrder = await updateKitchenOrderInSupabase(
+      order.supabaseId,
+      { status: 'cancelled' },
+      previousStatus
+    );
+    order.status = updatedOrder.status;
+
+    if (Array.isArray(completedSales)) {
+      completedSales.forEach(function (sale) {
+        if (
+          String(sale.supabaseId || sale.id || '') === editKey ||
+          sale.orderNum === order.orderNum
+        ) {
+          sale.status = updatedOrder.status;
+        }
+      });
+    }
+
+    document.getElementById('kitchenOrderEditPanel')?.remove();
+    renderKitchenBoard();
+    try {
+      await refreshKitchenOrderReports();
+    } catch (refreshError) {
+      console.error(
+        'TUX POS — Order was cancelled, but reports could not be refreshed:',
+        refreshError
+      );
+      alert(
+        'The order was cancelled, but reports could not refresh. Reload the reports before printing.'
+      );
+      return;
+    }
+  } catch (error) {
+    if (stockRestored) {
+      try {
+        const stockReapplied = await deductStockForOrder(order, 'deduct');
+        if (!stockReapplied) {
+          throw new Error('Stock deductions could not be reapplied.');
+        }
+      } catch (compensationError) {
+        console.error(
+          'TUX POS — Order cancellation failed and stock rollback failed:',
+          compensationError
+        );
+        alert(
+          'The order was not cancelled, but its stock was restored. Stock could not be rolled back; please reconcile inventory.'
+        );
+        return;
+      }
+    }
+
+    console.error('TUX POS — Could not cancel kitchen order:', error);
+    alert(error.message || 'Could not cancel this order.');
+  } finally {
+    kitchenOrderEditsInProgress.delete(editKey);
+  }
+}
 
 
 
@@ -787,9 +1163,8 @@ async function updateOrderStatus(index, newStatus) {
     const orderStatusUpdateKey = String(ord.supabaseId);
 
     if (
-        kitchenOrderStatusUpdatesInProgress.has(
-            orderStatusUpdateKey
-        )
+        kitchenOrderStatusUpdatesInProgress.has(orderStatusUpdateKey) ||
+        kitchenOrderEditsInProgress.has(orderStatusUpdateKey)
     ) {
         return;
     }
@@ -1113,7 +1488,7 @@ async function printKitchenOrder(
       } = await supabaseClient
         .from('orders')
         .select(
-          'delivery_fee, total, subtotal, discount'
+          'delivery_fee, total, subtotal, discount, cash_paid, insta_paid, visa_paid'
         )
         .eq('id', orderId)
         .maybeSingle();
@@ -1138,6 +1513,16 @@ async function printKitchenOrder(
 
         discount = Number(
           savedOrder.discount ?? discount
+        );
+
+        ord.cashPaid = Number(
+          savedOrder.cash_paid ?? ord.cashPaid ?? 0
+        );
+        ord.instaPaid = Number(
+          savedOrder.insta_paid ?? ord.instaPaid ?? 0
+        );
+        ord.visaPaid = Number(
+          savedOrder.visa_paid ?? ord.visaPaid ?? 0
         );
       }
     } catch (error) {
@@ -1347,9 +1732,10 @@ async function printKitchenOrder(
   /* =========================================================
      RECEIPT HTML
      ========================================================= */
-const logoPath = 'assets/tux-logo.jpeg';
-const menuImagePath =
-  'https://phqbvspvojvrgdagjlow.supabase.co/storage/v1/object/public/tux-menu/menu.jpeg';
+const logoPath = 'assets/TuxLogo.jpeg';
+const menuPdfUrl =
+  'https://cvujjgknuwltzeqzfitc.supabase.co/storage/v1/object/public/menu/TUX_Menu_Optimized.pdf';
+const linkTreeImagePath = 'assets/link%20tree.jpeg';
   const date = new Date(
     ord.createdAt ||
     ord.created_at ||
@@ -1376,17 +1762,15 @@ const menuImagePath =
         max-height: 110px;
       }
 
-      .brand {
-        font-size: 28px;
-      }
-
       table {
         font-size: 12px;
+        font-weight: 700;
       }
 
       th,
       td {
         padding: 8px 6px;
+        font-weight: 700;
       }
 
       .extra-row {
@@ -1423,17 +1807,15 @@ const menuImagePath =
         max-height: 90px;
       }
 
-      .brand {
-        font-size: 23px;
-      }
-
       table {
         font-size: 10px;
+        font-weight: 700;
       }
 
       th,
       td {
         padding: 5px 2px;
+        font-weight: 700;
       }
 
       .extra-row {
@@ -1483,11 +1865,6 @@ const menuImagePath =
           object-fit: contain;
         }
 
-        .brand {
-          font-weight: 900;
-          margin: 5px 0;
-        }
-
         .divider {
           border-top: 1px dashed #333;
           margin: 10px 0;
@@ -1511,12 +1888,14 @@ const menuImagePath =
           width: 100%;
           border-collapse: collapse;
           table-layout: auto;
+          font-weight: 700;
         }
 
         th,
         td {
           border-bottom: 1px dotted #ccc;
           vertical-align: top;
+          font-weight: 700;
         }
 
         th {
@@ -1555,9 +1934,31 @@ const menuImagePath =
           line-height: 1.5;
         }
 
+        .qr-section {
+          display: flex;
+          justify-content: center;
+          align-items: flex-start;
+          gap: 12px;
+        }
+
+        .qr-card {
+          flex: 1;
+          min-width: 0;
+        }
+
         #qrcode {
           display: flex;
           justify-content: center;
+          margin: 8px auto;
+        }
+
+        #qrcode img,
+        #qrcode canvas,
+        .linktree-qr {
+          display: block;
+          width: 110px;
+          max-width: 100%;
+          height: auto;
           margin: 8px auto;
         }
 
@@ -1590,7 +1991,6 @@ const menuImagePath =
           onerror="this.style.display='none'"
         >
 
-        <div class="brand">TUX Burger Truck</div>
         <div>Order Receipt</div>
       </div>
 
@@ -1704,8 +2104,17 @@ const menuImagePath =
       </div>
 
       <div class="qr-section">
-        <div>Scan to view our menu</div>
-        <div id="qrcode"></div>
+        <div class="qr-card">
+          <div>Scan to view our menu</div>
+          <div id="qrcode"></div>
+        </div>
+        <div class="qr-card">
+          <div>Find us on Linktree</div>
+          <img
+            class="linktree-qr"
+            src="${linkTreeImagePath}"
+            alt="TUX Linktree QR code">
+        </div>
       </div>
 
 
@@ -1721,7 +2130,7 @@ const menuImagePath =
                   new QRCode(
                     element,
                     {
-                      text: '${menuImagePath}',
+                      text: '${menuPdfUrl}',
                       width: 110,
                       height: 110
                     }

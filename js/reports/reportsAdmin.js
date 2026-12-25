@@ -251,23 +251,6 @@ function getAdminReportShiftFinance(shiftId) {
     };
   }
 
-  const activeShiftId = String(
-    currentShift &&
-    (
-      currentShift.supabaseId ||
-      currentShift.shiftId ||
-      currentShift.id
-    ) ||
-    ''
-  );
-
-  if (key && key === activeShiftId) {
-    return {
-      cash: Math.max(0, Number(adminReportFinance.cash) || 0),
-      instaPay: Math.max(0, Number(adminReportFinance.instaPay) || 0)
-    };
-  }
-
   return {
     cash: 0,
     instaPay: 0
@@ -472,6 +455,37 @@ function renderAdminReportShiftHistory() {
   });
 }
 
+function dedupeAdminShiftFinanceHistory(entries, shiftId) {
+  const seen = new Set();
+
+  return entries.filter(function (entry) {
+    if (!entry || typeof entry !== 'object') {
+      return false;
+    }
+
+    const updatedAt = String(entry.updatedAt || '');
+
+    if (!updatedAt) {
+      return true;
+    }
+
+    const key = JSON.stringify([
+      String(entry.shiftId || shiftId || ''),
+      updatedAt,
+      Number(entry.cash) || 0,
+      Number(entry.instaPay) || 0,
+      String(entry.updatedBy || '')
+    ]);
+
+    if (seen.has(key)) {
+      return false;
+    }
+
+    seen.add(key);
+    return true;
+  });
+}
+
 function loadAdminReportShiftFinances() {
   if (adminShiftFinanceLoadPromise) {
     return adminShiftFinanceLoadPromise;
@@ -543,6 +557,9 @@ function loadAdminReportShiftFinances() {
         });
       });
 
+      adminShiftFinanceHistory =
+        dedupeAdminShiftFinanceHistory(adminShiftFinanceHistory);
+
       adminShiftFinanceLoaded = true;
     } catch (error) {
       console.error(
@@ -569,6 +586,19 @@ async function saveAdminReportShiftFinance(
 ) {
   const shiftId = String(shift.id);
   const monthKey = getAdminReportShiftMonthKey(shift);
+  const currentFinance = getAdminReportShiftFinance(shiftId);
+  const hasHistory = adminShiftFinanceHistory.some(function (entry) {
+    return String(entry.shiftId) === shiftId;
+  });
+
+  if (
+    hasHistory &&
+    cash === currentFinance.cash &&
+    instaPay === currentFinance.instaPay
+  ) {
+    return false;
+  }
+
   const updatedAt = new Date().toISOString();
   const actorName = getAdminShiftCashActorName();
   const historyEntry = {
@@ -620,33 +650,35 @@ async function saveAdminReportShiftFinance(
 
     adminShiftFinanceByMonth[monthKey] = savedMonthMap;
     adminShiftFinanceByShiftId[shiftId] = savedShiftFinance;
-    adminShiftFinanceHistory = adminShiftFinanceHistory
-      .filter(function (entry) {
-        return String(entry.shiftId) !== shiftId;
-      })
-      .concat(
-        (Array.isArray(savedShiftFinance.history)
-          ? savedShiftFinance.history
-          : []
-        ).map(function (entry) {
-          return {
-            ...entry,
-            shiftId: shiftId,
-            shiftNumber:
-              savedShiftFinance.shiftNumber ||
-              entry.shiftNumber ||
-              '?',
-            shiftDate:
-              savedShiftFinance.shiftDate ||
-              entry.shiftDate ||
-              '',
-            shiftLabel:
-              savedShiftFinance.shiftLabel ||
-              entry.shiftLabel ||
-              ''
-          };
+    adminShiftFinanceHistory = dedupeAdminShiftFinanceHistory(
+      adminShiftFinanceHistory
+        .filter(function (entry) {
+          return String(entry.shiftId) !== shiftId;
         })
-      );
+        .concat(
+          (Array.isArray(savedShiftFinance.history)
+            ? savedShiftFinance.history
+            : []
+          ).map(function (entry) {
+            return {
+              ...entry,
+              shiftId: shiftId,
+              shiftNumber:
+                savedShiftFinance.shiftNumber ||
+                entry.shiftNumber ||
+                '?',
+              shiftDate:
+                savedShiftFinance.shiftDate ||
+                entry.shiftDate ||
+                '',
+              shiftLabel:
+                savedShiftFinance.shiftLabel ||
+                entry.shiftLabel ||
+                ''
+            };
+          })
+        )
+    );
 
     if (
       monthKey === getAdminReportMonthKey() &&
@@ -715,9 +747,10 @@ async function saveAdminReportShiftFinance(
     shiftLabel: shift.label,
     cash: cash,
     instaPay: instaPay,
-    history: (Array.isArray(previous.history)
-      ? previous.history
-      : []).concat(historyEntry)
+    history: dedupeAdminShiftFinanceHistory(
+      Array.isArray(previous.history) ? previous.history : [],
+      shiftId
+    ).concat(historyEntry)
   };
 
   const monthRow = await supabaseClient
@@ -763,10 +796,13 @@ async function saveAdminReportShiftFinance(
 
   adminShiftFinanceByMonth[monthKey] = monthMap;
   adminShiftFinanceByShiftId[shiftId] = monthMap[shiftId];
-  adminShiftFinanceHistory.push({
-    ...historyEntry,
-    shiftId: shiftId
-  });
+  adminShiftFinanceHistory =
+    dedupeAdminShiftFinanceHistory(
+      adminShiftFinanceHistory.concat({
+        ...historyEntry,
+        shiftId: shiftId
+      })
+    );
 }
 
 function getAdminReportCashShifts() {
@@ -1411,7 +1447,7 @@ function renderAdminReports() {
    OPEN ADMIN EDIT PANEL
    ========================================================= */
 
-function openAdminReportEditPanel() {
+async function openAdminReportEditPanel() {
 
   if (
     !canEditAdminReports()
@@ -1425,9 +1461,25 @@ function openAdminReportEditPanel() {
 
   }
 
+  const requestedShiftId = selectedAdminReportShiftId;
+
+  await loadAdminReportShiftFinances();
+
+  if (adminShiftFinanceError) {
+    showToast(
+      'Could not load this shift: ' + adminShiftFinanceError,
+      'error'
+    );
+    return;
+  }
+
+  if (requestedShiftId !== selectedAdminReportShiftId) {
+    return;
+  }
+
   const shift = getAdminReportCashShifts().find(
     function (item) {
-      return item.id === selectedAdminReportShiftId;
+      return item.id === requestedShiftId;
     }
   );
 
@@ -1543,6 +1595,16 @@ async function saveAdminReportEditPanel() {
 
   }
 
+  await loadAdminReportShiftFinances();
+
+  if (adminShiftFinanceError) {
+    showToast(
+      'Could not load shift history: ' + adminShiftFinanceError,
+      'error'
+    );
+    return;
+  }
+
   const cashInput =
     document.getElementById(
       'adminReportCashInput'
@@ -1642,11 +1704,19 @@ async function saveAdminReportEditPanel() {
 
   try {
 
-    await saveAdminReportShiftFinance(
+    const saved = await saveAdminReportShiftFinance(
       shift,
       cash,
       instaPay
     );
+
+    if (saved === false) {
+      showToast(
+        'No changes to save; duplicate history was not added.',
+        'success'
+      );
+      return;
+    }
 
     renderAdminReports();
 

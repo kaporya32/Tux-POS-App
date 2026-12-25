@@ -392,6 +392,47 @@ function getShiftReportStaffName(order) {
   return '-';
 }
 
+function getAllTimeDeliveryNumber(fallbackSales) {
+  const historicalSales =
+    typeof reportSales !== 'undefined' &&
+    Array.isArray(reportSales) &&
+    reportSales.length > 0
+      ? reportSales
+      : Array.isArray(fallbackSales)
+        ? fallbackSales
+        : [];
+  const deliveryResetTime =
+    typeof monthlyFinance !== 'undefined' &&
+    monthlyFinance &&
+    monthlyFinance.deliveryResetAt
+      ? new Date(monthlyFinance.deliveryResetAt).getTime()
+      : 0;
+
+  return historicalSales.filter(function (order) {
+    const orderDate =
+      order.createdAt ||
+      order.created_at ||
+      order.createdAtTime ||
+      null;
+    const orderTime = orderDate
+      ? new Date(orderDate).getTime()
+      : NaN;
+
+    return (
+      (!deliveryResetTime ||
+        (Number.isFinite(orderTime) &&
+          orderTime >= deliveryResetTime)) &&
+      ['done', 'completed'].includes(
+        String(order.status || '').toLowerCase()
+      ) &&
+      (
+        order.isDeliveryOrder === true ||
+        order.is_delivery_order === true
+      )
+    );
+  }).length;
+}
+
 
 function buildShiftSnapshot() {
 
@@ -509,6 +550,9 @@ function buildShiftSnapshot() {
     );
 
   });
+
+  const deliveryNumber =
+    getAllTimeDeliveryNumber(snapshotSales);
 
   /* =========================================================
      4. CALCULATE CURRENT SHIFT EXPENSES ONLY
@@ -680,6 +724,8 @@ function buildShiftSnapshot() {
       }).length,
 
     deliveryToday: deliveryToday,
+
+    deliveryNumber: deliveryNumber,
 
     overallDelivery: overallDelivery,
 
@@ -988,6 +1034,9 @@ function printShiftReport(snapshot) {
     snapshot.dailyDelivery ??
     calculatedDeliveryToday
   ) || 0;
+
+  const deliveryNumber =
+    getAllTimeDeliveryNumber(sales);
 
 
   /* =========================================================
@@ -1513,9 +1562,13 @@ function printShiftReport(snapshot) {
 
         .summary {
           display: grid;
-          grid-template-columns: repeat(4, minmax(0, 1fr));
+          grid-template-columns: repeat(3, minmax(0, 1fr));
           gap: 8px;
           margin: 15px 0;
+        }
+
+        .payment-summary {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
         }
 
         .admin-summary {
@@ -1622,7 +1675,7 @@ function printShiftReport(snapshot) {
 
       <h2>Shift Summary</h2>
 
-      <div class="summary">
+      <div class="summary payment-summary">
 
         <div class="box">
           <strong>Cash</strong><br>
@@ -1644,44 +1697,13 @@ function printShiftReport(snapshot) {
           ${formatMoney(snapshot.totalDiscount)} LE
         </div>
 
+      </div>
+
+      <div class="summary">
 
         <div class="box">
           <strong>Daily Net Sales (Cash + InstaPay)</strong><br>
           ${formatMoney(snapshot.totalSales)} LE
-        </div>
-
-        <div class="box">
-          <strong>Bank</strong><br>
-          ${formatMoney(reportBank)} LE
-        </div>
-
-        <div class="box">
-          <strong>Daily Expenses</strong><br>
-          ${formatMoney(
-    snapshot.dailyExpenses ??
-    snapshot.totalExpenses ??
-    0
-  )} LE
-        </div>
-
-        <div class="box">
-          <strong>Overall Expenses</strong><br>
-          ${formatMoney(reportOverallExpenses)} LE
-        </div>
-
-
-        <div class="box">
-          <strong>Daily Orders</strong><br>
-          ${Number(
-    snapshot.dailyOrders ??
-    snapshot.totalOrders ??
-    0
-  )}
-        </div>
-
-        <div class="box">
-          <strong>Overall Orders</strong><br>
-          ${Number(snapshot.overallOrders || 0)}
         </div>
 
         <div class="box">
@@ -1694,6 +1716,58 @@ function printShiftReport(snapshot) {
           ${formatMoney(snapshot.hurryApp)} LE
         </div>
 
+        <div class="box">
+          <strong>Delivery Today</strong><br>
+          ${deliveryToday.toFixed(2)} LE
+        </div>
+
+        <div class="box">
+          <strong>Overall Delivery</strong><br>
+          ${overallDelivery.toFixed(2)} LE
+        </div>
+
+        <div class="box">
+          <strong>Daily Expenses</strong><br>
+          ${formatMoney(
+            snapshot.dailyExpenses ??
+            snapshot.totalExpenses ??
+            0
+          )} LE
+        </div>
+
+        <div class="box">
+          <strong>Cancelled Orders</strong><br>
+          ${cancelledOrders}
+        </div>
+
+        <div class="box">
+          <strong>Delivery Number</strong><br>
+          ${deliveryNumber}
+        </div>
+
+        <div class="box">
+          <strong>Overall Expenses</strong><br>
+          ${formatMoney(reportOverallExpenses)} LE
+        </div>
+
+        <div class="box">
+          <strong>Daily Orders</strong><br>
+          ${Number(
+            snapshot.dailyOrders ??
+            snapshot.totalOrders ??
+            0
+          )}
+        </div>
+
+        <div class="box">
+          <strong>Overall Orders</strong><br>
+          ${Number(snapshot.overallOrders || 0)}
+        </div>
+
+        <div class="box">
+          <strong>Bank</strong><br>
+          ${formatMoney(reportBank)} LE
+        </div>
 
         <div class="box">
           <strong>Profit</strong><br>
@@ -1704,24 +1778,6 @@ function printShiftReport(snapshot) {
           <strong>Pure Margin %</strong><br>
           ${pureMarginPercent.toFixed(2)}%
         </div>
-
-
-        <!-- DELIVERY TODAY -->
-
-     <div class="box">
-  <strong>Delivery Today</strong><br>
-  ${deliveryToday.toFixed(2)} LE
-</div>
-
-<div class="box">
-  <strong>Overall Delivery</strong><br>
-  ${overallDelivery.toFixed(2)} LE
-</div>
-
-<div class="box">
-  <strong>Cancelled Orders</strong><br>
-  ${cancelledOrders}
-</div>
 
       </div>
 
@@ -1980,6 +2036,18 @@ async function printCurrentShiftReport() {
     await loadAdminReportFinanceFromSupabase();
   }
 
+  if (typeof loadAdminReportShiftFinances === 'function') {
+    await loadAdminReportShiftFinances();
+
+    if (adminShiftFinanceError) {
+      alert(
+        'Could not load Admin Cash / InstaPay for the active shift: ' +
+        adminShiftFinanceError
+      );
+      return;
+    }
+  }
+
   if (typeof loadHawalkRequestsFromSupabase === 'function') {
     await loadHawalkRequestsFromSupabase();
   }
@@ -1989,6 +2057,28 @@ async function printCurrentShiftReport() {
   }
 
   const snapshot = buildShiftSnapshot();
+
+  const activeShiftId = String(
+    currentShift.supabaseId ||
+    currentShift.shiftId ||
+    currentShift.id ||
+    ''
+  );
+
+  if (
+    activeShiftId &&
+    typeof getAdminReportShiftFinance === 'function'
+  ) {
+    const shiftFinance =
+      getAdminReportShiftFinance(activeShiftId);
+
+    snapshot.adminReports = {
+      ...(snapshot.adminReports || {}),
+      cash: shiftFinance.cash,
+      instaPay: shiftFinance.instaPay,
+      dailyNetSales: shiftFinance.cash + shiftFinance.instaPay
+    };
+  }
 
   snapshot.bank =
     Number(monthlyFinance.bank || 0) +

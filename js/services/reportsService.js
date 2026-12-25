@@ -67,6 +67,7 @@ async function loadReportSalesFromSupabase() {
             visa_paid,
             discount,
             delivery_fee,
+            is_delivery_order,
             status,
             note,
             created_at,
@@ -186,6 +187,9 @@ async function loadReportSalesFromSupabase() {
             0,
             Number(order.delivery_fee ?? 0)
           ),
+
+        isDeliveryOrder:
+          order.is_delivery_order === true,
 
         status:
           order.status || 'preparing',

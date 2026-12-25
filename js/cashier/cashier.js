@@ -1208,6 +1208,24 @@ function calcRemaining() {
       : '#ff4757';
 }
 
+function rejectCashierScientificNotation(input) {
+  if (/[eE]/.test(input.value)) {
+    input.value = '';
+    calcRemaining();
+  }
+}
+
+function preventCashierScientificNotationPaste(event) {
+  const pastedText =
+    event.clipboardData
+      ? event.clipboardData.getData('text')
+      : '';
+
+  if (/[eE]/.test(pastedText)) {
+    event.preventDefault();
+  }
+}
+
 let cashierCustomerSuggestionsPromise = null;
 let cashierCustomerSuggestions = [];
 
