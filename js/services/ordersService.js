@@ -899,3 +899,137 @@ async function updateOrderStatusInSupabase(
     return null;
   }
 }
+
+
+/* =========================================================
+   UPDATE ORDER DETAILS — TUX ADMIN ONLY
+   ========================================================= */
+
+async function updateTuxAdminOrderInSupabase(
+  orderId,
+  changes,
+  expectedStatus
+) {
+  if (
+    typeof isTuxAdmin !== 'function' ||
+    isTuxAdmin() !== true
+  ) {
+    throw new Error('Only TUX Admin can edit kitchen orders.');
+  }
+
+  if (!orderId || !changes || typeof changes !== 'object') {
+    throw new Error('A valid order and order changes are required.');
+  }
+
+  if (
+    typeof tuxAdminAuthClient === 'undefined' ||
+    !tuxAdminAuthClient
+  ) {
+    throw new Error('TUX Admin authentication is unavailable.');
+  }
+
+  const { data: sessionData, error: sessionError } =
+    await tuxAdminAuthClient.auth.getSession();
+
+  if (sessionError) {
+    throw sessionError;
+  }
+
+  const userId = sessionData?.session?.user?.id;
+  if (!userId) {
+    throw new Error(
+      'A valid authenticated TUX Admin session is required.'
+    );
+  }
+
+  const { data: roleData, error: roleError } =
+    await tuxAdminAuthClient
+      .from('user_roles')
+      .select('role')
+      .eq('user_id', userId)
+      .maybeSingle();
+
+  if (roleError) {
+    throw roleError;
+  }
+
+  if (
+    !roleData ||
+    String(roleData.role).toLowerCase() !== 'tuxadmin'
+  ) {
+    throw new Error(
+      'The authenticated Supabase user is not authorized as TUX Admin.'
+    );
+  }
+
+  const allowedFields = [
+    'cash_paid',
+    'insta_paid',
+    'visa_paid',
+    'discount',
+    'delivery_fee',
+    'total',
+    'status'
+  ];
+  const payload = {};
+
+  Object.keys(changes).forEach(function (field) {
+    if (!allowedFields.includes(field)) {
+      throw new Error(`Order field cannot be edited: ${field}`);
+    }
+
+    if (field === 'status') {
+      if (changes[field] !== 'cancelled') {
+        throw new Error('Only cancellation status can be set here.');
+      }
+      payload[field] = changes[field];
+      return;
+    }
+
+    const amount = Number(changes[field]);
+    if (!Number.isFinite(amount) || amount < 0) {
+      throw new Error(`${field} must be a non-negative number.`);
+    }
+    payload[field] = amount;
+  });
+
+  if (Object.keys(payload).length === 0) {
+    throw new Error('No valid order changes were provided.');
+  }
+
+  let updateQuery = tuxAdminAuthClient
+    .from('orders')
+    .update(payload)
+    .eq('id', orderId);
+
+  if (payload.status === 'cancelled') {
+    if (!['preparing', 'done'].includes(expectedStatus)) {
+      throw new Error(
+        'Only preparing or completed orders can be cancelled.'
+      );
+    }
+    updateQuery = updateQuery.eq('status', expectedStatus);
+  }
+
+  const { data, error } = await updateQuery
+    .select('*')
+    .maybeSingle();
+
+  if (error) {
+    console.error(
+      'TUX POS — TUX Admin order edit failed:',
+      error
+    );
+    throw error;
+  }
+
+  if (!data) {
+    throw new Error(
+      payload.status === 'cancelled'
+        ? 'The order status changed or the order could not be found, so it was not cancelled.'
+        : 'Supabase did not return the edited order. Check the TUX Admin database permissions.'
+    );
+  }
+
+  return data;
+}

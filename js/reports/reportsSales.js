@@ -844,6 +844,25 @@ function renderSalesReport() {
 
         }, 0);
 
+    const allTimeSales =
+        Array.isArray(reportSales) && reportSales.length > 0
+            ? reportSales
+            : currentShiftSales;
+
+    const deliveryNumber =
+        allTimeSales.filter(function (order) {
+            return (
+                isOrderAfterDeliveryReset(order) &&
+                ['done', 'completed'].includes(
+                    String(order.status || '').toLowerCase()
+                ) &&
+                (
+                    order.isDeliveryOrder === true ||
+                    order.is_delivery_order === true
+                )
+            );
+        }).length;
+
 
     /*
      * OVERALL DELIVERY
@@ -920,6 +939,11 @@ function renderSalesReport() {
     setReportValue(
         'repDailyDelivery',
         dailyDelivery.toFixed(2) + ' LE'
+    );
+
+    setReportValue(
+        'repDeliveryNumber',
+        deliveryNumber
     );
 
 

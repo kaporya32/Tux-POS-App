@@ -401,6 +401,17 @@ async function loadShiftHistoryFromSupabase() {
       await loadReportsFromSupabase();
     }
 
+    if (typeof loadMonthlyFinanceFromSupabase === 'function') {
+      const financeLoaded =
+        await loadMonthlyFinanceFromSupabase();
+
+      if (!financeLoaded) {
+        throw new Error(
+          'Could not load the finance reset timestamp for Delivery Number.'
+        );
+      }
+    }
+
     const allSales =
       typeof reportSales !== 'undefined' &&
       Array.isArray(reportSales)
@@ -485,6 +496,39 @@ async function loadShiftHistoryFromSupabase() {
     /* =========================================================
        4. REBUILD SHIFT DETAILS
        ========================================================= */
+
+    const deliveryResetTime =
+      monthlyFinance?.deliveryResetAt
+        ? new Date(monthlyFinance.deliveryResetAt).getTime()
+        : 0;
+
+    const allTimeDeliveryNumber = allSales.filter(order => {
+      const orderDate =
+        order.createdAt ||
+        order.created_at ||
+        order.createdAtTime ||
+        null;
+      const orderTime = orderDate
+        ? new Date(orderDate).getTime()
+        : NaN;
+      const isAfterReset =
+        !deliveryResetTime ||
+        (
+          Number.isFinite(orderTime) &&
+          orderTime >= deliveryResetTime
+        );
+
+      return (
+        isAfterReset &&
+        ['done', 'completed'].includes(
+          String(order.status || '').toLowerCase()
+        ) &&
+        (
+          order.isDeliveryOrder === true ||
+          order.is_delivery_order === true
+        )
+      );
+    }).length;
 
     const rebuiltHistory = (shifts || []).map(shift => {
       const shiftId = String(shift.id);
@@ -622,6 +666,7 @@ async function loadShiftHistoryFromSupabase() {
 
         totalOrders: completedSales.length,
         dailyOrders: completedSales.length,
+        deliveryNumber: allTimeDeliveryNumber,
 
         sales: shiftSales,
         completedSales,
@@ -657,6 +702,14 @@ async function loadShiftHistoryFromSupabase() {
       typeof mergeSavedShiftSnapshotsIntoHistory === 'function'
     ) {
       await mergeSavedShiftSnapshotsIntoHistory();
+    }
+
+    if (Array.isArray(shiftHistory)) {
+      shiftHistory.forEach(snapshot => {
+        if (snapshot && typeof snapshot === 'object') {
+          snapshot.deliveryNumber = allTimeDeliveryNumber;
+        }
+      });
     }
 
     /* =========================================================

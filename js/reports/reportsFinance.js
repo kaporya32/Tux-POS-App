@@ -785,7 +785,7 @@ async function resetFinanceValues() {
 
 
   const confirmed = confirm(
-    'Reset Bank, Overall Expenses, Overall Orders, Hurry App, Overall Delivery and Canceled Orders to ZERO?\n\nDelivery Today will NOT be changed.\nSaved Shift History will NOT be deleted.'
+    'Reset Bank, Overall Expenses, Overall Orders, Hurry App, Overall Delivery, Delivery Number and Canceled Orders to ZERO?\n\nDelivery Today will NOT be changed.\nSaved Shift History will NOT be deleted.'
   );
 
   if (!confirmed) return;
@@ -856,6 +856,7 @@ async function resetFinanceValues() {
       'Reset completed successfully.\n\n' +
       'Finance values reset.\n' +
       'Overall Delivery reset.\n' +
+      'Delivery Number reset.\n' +
       'Canceled Orders reset.\n\n' +
       'Delivery Today was not changed.'
     );
